@@ -27,7 +27,7 @@ Rust 1.88 or newer. The Cargo package is `rusty-robot-desktop`; the Rust import 
 
 ```toml
 [dependencies]
-rusty-robot-desktop = "0.1.3"
+rusty-robot-desktop = "0.1.4"
 ```
 
 ```rust,no_run
