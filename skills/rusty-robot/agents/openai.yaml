@@ -1,4 +1,4 @@
 interface:
   display_name: "Rusty Robot"
-  short_description: "Build and verify native desktop automation in Rust"
-  default_prompt: "Use $rusty-robot to integrate and verify desktop automation in this application."
+  short_description: "Automate a private desktop or integrate Rusty Robot"
+  default_prompt: "Use $rusty-robot for desktop automation. Prefer an isolated guest for background work and verify the result."

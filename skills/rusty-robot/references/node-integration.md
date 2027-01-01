@@ -1,6 +1,6 @@
 # Node / TypeScript consumer integration
 
-Install `@priyankark/rusty-robot@0.1.2`. The package includes SHA-256 verified
+Install `@priyankark/rusty-robot@0.1.4`. The package includes SHA-256 verified
 Node-API binaries for macOS arm64/x64, Linux GNU arm64/x64, and Windows arm64/x64/ia32.
 It requires macOS 14+, glibc 2.35+ with X11 on Linux, or an interactive Windows desktop.
 Node 18+ is supported, except Windows arm64 requires Node 22+. Native Wayland and
@@ -10,7 +10,7 @@ If npm reports that version as unpublished, install the same named package from
 the public release archive:
 
 ```sh
-npm install https://github.com/priyankark/rusty-robot/releases/download/v0.1.2/priyankark-rusty-robot-0.1.2.tgz
+npm install https://github.com/priyankark/rusty-robot/releases/download/v0.1.4/priyankark-rusty-robot-0.1.4.tgz
 ```
 
 On macOS 27, two screen-capturing Node processes using the same executable path

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add the optional rr-sandbox launcher, a Rust guest driver and agent instructions for private desktops.
+- Add `TargetWindow::require_unchanged` for focus, title and geometry checks before input.
+
 ## 0.1.4 — 2026-12-30
 
 - Update serde_json, rustix, url and other locked dependencies with published security advisories.

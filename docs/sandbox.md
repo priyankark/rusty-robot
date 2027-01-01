@@ -1,0 +1,100 @@
+# A private desktop for Rusty Robot
+
+Run the target and the Rust driver in a dedicated guest while continuing to use
+the host keyboard and mouse. The standard library API still targets the desktop
+of its calling process. This optional launcher lives in the source checkout.
+
+## Quick start on Apple silicon
+
+Install Lima, Python 3.9+ and Rust 1.88+ with rustup. From the repository root:
+
+```sh
+brew install lima
+rustup target add aarch64-unknown-linux-musl
+mkdir -p "$HOME/.local/bin"
+ln -s "$PWD/scripts/rr-sandbox" "$HOME/.local/bin/rr-sandbox"
+export PATH="$HOME/.local/bin:$PATH"
+rr-sandbox up
+rr-sandbox headless https://example.org preview.png
+rr-sandbox browser https://example.org
+rr-sandbox observe step-01.png
+```
+
+Use the token from `observe` once, for example `rr-sandbox key "$token" l control`.
+Inspect each frame before deciding on the next input. See the
+[agent reference](../skills/rusty-robot/references/sandbox.md) for clicks, scroll,
+typing, verification and recovery. When finished, run `rr-sandbox stop`.
+
+The default guest uses 2 vCPUs, 3 GiB of RAM and a 14 GiB sparse disk. The first
+launch downloads the Lima Debian 13 template and installs packages in the guest.
+Subsequent starts reuse it. On x86_64 hosts with Lima virtualization available,
+use the x86_64-unknown-linux-musl Rust target instead. The launcher cross-compiles
+the Rust guest from this checkout with rust-lld. No Rust toolchain is needed in
+the guest. A macOS host needs no Accessibility or Screen Recording grants for
+this workflow.
+
+## What stays isolated
+
+The Linux guest uses a private Xvfb display at 1440 × 900, an X authority cookie,
+Openbox and Chromium. The host sends commands over Lima's SSH connection. It
+does not load the desktop library or dispatch native events. The launcher uses
+a separate Lima home at `~/.local/share/rusty-robot/lima`, plain mode, no shared
+folders, no host X11 or agent forwarding, and no automatic port forwarding.
+Closing a terminal leaves the desktop running. Stopping the VM preserves the
+browser profile and guest files, including any signed-in sessions. Keep the
+profile for one trusted operator. Other processes with access to the same host
+account may also control the VM.
+
+This isolates user interaction. The guest has network access and its user has
+guest sudo. Use trusted workloads. The launcher serializes its own commands,
+but cannot exclude applications or independent SSH clients in the guest.
+A changed boot, active window, title, geometry or display invalidates input.
+An unchanged title cannot prove which tab or field is focused. A long type
+operation may partially complete if focus changes.
+
+Use `rr-sandbox run PROGRAM [ARG ...]` to run an existing trusted consumer in
+the VM with the same display. To supply a file, pipe its contents explicitly.
+
+```sh
+rr-sandbox run --stdin sh -c 'cat > example.txt' < example.txt
+rr-sandbox run cat example.txt
+```
+
+Shell metacharacters are literal unless you explicitly invoke a guest shell.
+No host working directory or login state is mapped into the VM. Output files
+are created exclusively. Use unique paths and keep sensitive images private.
+
+## Optional native macOS guest (experimental)
+
+For Safari or AppKit, use a separately prepared Apple silicon macOS VM. This
+route requires a GUI login and guest permissions. It has not been verified in
+the Linux smoke test. Creating a macOS VM downloads a large restore image and
+may show an installer. Do this separately from unattended work.
+
+Use the same dedicated Lima home and name `rr-macos`. For example, with Lima
+2.3 and Apple's virtualization driver:
+
+```sh
+export LIMA_HOME="$HOME/.local/share/rusty-robot/lima"
+limactl create -y --name=rr-macos --plain --mount-none \
+  --set='.ssh.forwardAgent = false | .ssh.loadDotSSHPubKeys = false | .propagateProxyEnv = false' template:macos
+limactl start rr-macos
+```
+
+Complete setup in the guest, sign in to its desktop as the guest SSH user and
+leave that session unlocked. Run `rr-sandbox --macos up` to install the native
+driver at `~/.rr-guest` in that VM. Authorize the responsible guest process for
+Accessibility and Screen Recording in guest settings. Use `--macos` before each
+command, including `browser`, `observe` and `stop`. Apple VM model checks and
+permission preflights fail closed. The launcher never starts a macOS VM on its
+own. If the guest session cannot access the GUI, stop and resolve it there.
+Use Linux for the headless renderer.
+
+## Verification
+
+`python3 tools/sandbox/test_controller.py` runs offline tests. To verify native
+delivery on a dedicated Linux guest, run `rr-sandbox up` followed by
+`python3 tools/sandbox/smoke.py`. This opens a guest-only loopback page, tests
+a fresh headless render, clicks a text box, types and submits the form, verifies
+the received value in the browser title and rejects replay and invalid inputs.
+It leaves the result tab open for inspection. No external form receives data.

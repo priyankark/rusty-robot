@@ -59,3 +59,7 @@ objc2-screen-capture-kit = "0.3"
 members = [".", "crates/rusty-robot-media", "crates/rusty-robot-node"]
 default-members = ["."]
 resolver = "3"
+
+[[example]]
+name = "sandbox_guest"
+required-features = ["png"]

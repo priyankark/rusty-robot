@@ -1,14 +1,23 @@
 ---
 name: rusty-robot
-description: Integrate Rusty Robot desktop automation in Rust applications or migrate RobotJS input and image workflows. Use for native mouse/keyboard input, screen capture, bitmap search, and consumer verification with this library.
+description: Use Rusty Robot for isolated background browser and desktop tasks, native mouse and keyboard input, screenshots, or integrating the Rust and Node APIs and migrating RobotJS consumers.
 ---
 
 # Rusty Robot
 
-Use the `rusty-robot-desktop` Cargo package (`rusty_robot` import) from
-https://github.com/priyankark/rusty-robot. The Node package is `@priyankark/rusty-robot`. This is a library, not a CLI or MCP
-server. Inspect the consumer before selecting an
-integration boundary; keep its authentication, focus policy, and input ownership.
+## Choose where input goes
+
+- Prefer the [sandbox](references/sandbox.md) for background work, agent
+  experiments, or when the user wants to keep using their computer. Start with
+  `rr-sandbox status`. Use only the guest for input and observation. Missing
+  tooling, authentication or focus must never trigger a host desktop fallback.
+- If the task depends on an existing host login, file or physical device, prefer
+  a suitable authorized API or device tool. A VM has separate sessions. Explain
+  any host interaction required before interrupting someone's active work.
+- For native integrations use `rusty-robot-desktop` (import `rusty_robot`) or
+  `@priyankark/rusty-robot` from https://github.com/priyankark/rusty-robot.
+  Preserve authentication, focus policy and input ownership. The optional
+  sandbox launcher is distributed in the source checkout.
 
 ## Working sequence
 
@@ -60,7 +69,7 @@ limitations live in the repository's `docs/testing.md` and `docs/benchmarks.md`.
 ## Native media for Node hosts
 
 Use `crates/rusty-robot-media` for Rust capture/resize/hash/encode and the shared
-`crates/rusty-robot-node` bridge for Node apps. Install `@priyankark/rusty-robot@0.1.2` for verified
+`crates/rusty-robot-node` bridge for Node apps. Install `@priyankark/rusty-robot@0.1.4` for verified
 prebuilt binaries, or build from source with `node scripts/build-node.cjs`.
 `await addon.captureFrame(1440, 85, previousFingerprint, forceRefresh, 'jpeg')`
 returns dimensions, fingerprint and optional `data`. Missing data means unchanged;

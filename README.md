@@ -51,6 +51,20 @@ application. [Recipes](skills/rusty-robot/references/rust-api.md) cover coordina
 image search, held keys, and verification. Disable the default `png` feature for
 BMP-only builds.
 
+## Automate without taking over the desktop
+
+The optional [sandbox launcher](docs/sandbox.md) runs Rusty Robot and Chromium
+in a private Lima VM. Capture a page headlessly or work interactively through
+screenshots and one-use input tokens. Host apps retain their mouse and keyboard.
+
+```sh
+# After the one-time setup in docs/sandbox.md
+rr-sandbox up
+rr-sandbox browser https://example.org
+rr-sandbox observe first.png
+rr-sandbox stop
+```
+
 ## Capabilities and platforms
 
 For unreleased source APIs, see [desktop automation recipes](docs/automation.md):
@@ -102,7 +116,7 @@ See [the agent skill](skills/rusty-robot/SKILL.md) for integration and bounded s
 
 ## For agents
 
-Install the bundled skill into your agent's skill directory, for example:
+Use the [Rusty Robot skill](skills/rusty-robot/SKILL.md) for integration or background work and the [CUA skill](skills/cua/SKILL.md) for screenshot-guided operation. Install the integration skill with
 
 ```sh
 cp -R skills/rusty-robot ~/.codex/skills/rusty-robot

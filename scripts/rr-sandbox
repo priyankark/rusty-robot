@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Control a private Lima desktop. All GUI operations execute in the guest."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import time
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = ROOT / "tools" / "sandbox"
+HOME = Path.home() / ".local/share/rusty-robot/lima"
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def check_config(vm, mac):
+    c = vm["config"]
+    require(c["os"].lower() == ("darwin" if mac else "linux"), "Wrong guest OS")
+    require(c.get("plain") is True and not c.get("mounts") and not c.get("portForwards")
+            and not c.get("additionalDisks") and not c.get("propagateProxyEnv")
+            and not any(c["ssh"].get(k) for k in ("forwardAgent", "forwardX11", "loadDotSSHPubKeys")),
+            "Expected a dedicated plain VM without mounts, forwarded services or host keys")
+
+
+def url(value):
+    if value == "about:blank":
+        return value
+    u = urlsplit(value)
+    if (u.scheme not in ("https", "http") or not u.hostname or u.username is not None
+            or any(ord(ch) < 33 for ch in value)):
+        raise argparse.ArgumentTypeError("Supply an HTTP(S) URL without embedded credentials")
+    return value
+
+
+def save_png(path, data):
+    require(data.startswith(PNG) and data.endswith(b"IEND\xaeB\x60\x82"), "Invalid guest PNG")
+    with path.open("xb") as out:
+        out.write(data)
+
+
+class Sandbox:
+    def __init__(self, mac):
+        self.mac = mac
+        self.name = "rr-macos" if mac else "rr-default"
+        self.state = HOME / (self.name + ".frame")
+        self.env = dict(os.environ, LIMA_HOME=str(HOME))
+        for key in ("SSH", "SSH_AUTH_SOCK", "LIMA_INSTANCE", "DISPLAY", "XAUTHORITY"):
+            self.env.pop(key, None)
+
+    def lima(self, *args, data=b"", capture=True, timeout=60):
+        result = subprocess.run(["limactl", "--tty=false", *args], env=self.env,
+                                check=True, timeout=timeout, input=data,
+                                stdout=subprocess.PIPE if capture else None)
+        return result.stdout
+
+    def info(self):
+        for line in self.lima("list", "--json").splitlines():
+            vm = json.loads(line)
+            if vm["name"] == self.name:
+                check_config(vm, self.mac)
+                return vm
+        return None
+
+    def guest(self, *args, **options):
+        return self.lima("shell", "--workdir=/", "--preserve-env=false", self.name,
+                         "--", *args, **options)
+
+    def desktop(self, *args, **options):
+        return self.guest("sh", "-c", (TOOLS / "desktop.sh").read_text(),
+                          "rr-desktop", *args, **options)
+
+    def up(self, vm):
+        if not vm:
+            require(not self.mac, "Prepare the dedicated macOS VM first. See docs/sandbox.md")
+            self.lima("create", "--name=" + self.name, "--mount-none", "--plain",
+                      "--cpus=2", "--memory=3", "--disk=14", "--set",
+                      ".ssh.forwardAgent = false | .ssh.loadDotSSHPubKeys = false | .propagateProxyEnv = false",
+                      "template:debian-13", timeout=900)
+            vm = self.info()
+            require(vm, "Guest creation failed")
+        if vm["status"] == "Stopped":
+            require(not self.mac, "Start and unlock the macOS guest first")
+            self.lima("start", self.name, timeout=480)
+        require(self.info()["status"] == "Running", "Guest is unavailable")
+        arch = vm["arch"]
+        require(arch in ("aarch64", "x86_64"), "Unsupported guest CPU")
+        target = arch + ("-apple-darwin" if self.mac else "-unknown-linux-musl")
+        build_env = dict(os.environ)
+        if not self.mac:
+            build_env["CARGO_TARGET_" + target.upper().replace("-", "_") + "_LINKER"] = "rust-lld"
+        build = ["cargo", "build", "--release", "--locked", "--target", target,
+                 "--target-dir", "target", "--example", "sandbox_guest"]
+        subprocess.run(build, cwd=ROOT, env=build_env, check=True, timeout=600)
+        binary = ROOT / "target" / target / "release/examples/sandbox_guest"
+        if not self.mac:
+            self.guest("sh", "-s", data=(TOOLS / "linux-setup.sh").read_bytes(),
+                       timeout=900, capture=False)
+        self.guest("sh", "-ec", 'cd "$HOME"; umask 077; f=$(mktemp .rr-guest.XXXXXXXX); '
+                   'cat > "$f"; chmod 700 "$f"; mv -f "$f" .rr-guest', data=binary.read_bytes())
+        print(self.name, "ready")
+
+    def request(self, payload):
+        data = json.dumps(payload, ensure_ascii=False).encode()
+        require(len(data) <= 65536, "Request too long")
+        return self.desktop("driver", data=data)
+
+    def observe(self, output):
+        header, sep, png = self.request({"op": "observe"}).partition(b"\n")
+        require(sep, "Missing frame metadata")
+        frame = json.loads(header)
+        save_png(output, png)
+        token = secrets.token_hex(12)
+        self.state.write_text(json.dumps({"token": token, "time": time.time(), "frame": frame}))
+        print(json.dumps({"token": token, "path": str(output), **frame}))
+
+    def act(self, args):
+        require(self.state.exists(), "Observe the guest first")
+        current = json.loads(self.state.read_text())
+        require(current["token"] == args.token and 0 <= time.time() - current["time"] <= 120,
+                "Stale observation. Capture a new frame.")
+        self.state.unlink()  # Consume before dispatch, including timeouts and ambiguous failures.
+        payload = {k: v for k, v in vars(args).items() if k not in ("token", "macos")}
+        if args.op == "type":
+            require(not sys.stdin.isatty(), "Pipe literal text on stdin without a trailing newline")
+            payload["text"] = sys.stdin.buffer.read(65537).decode("utf-8")
+        self.request(dict(payload, frame=current["frame"]))
+
+    def dispatch(self, args):
+        vm = self.info()
+        if args.op == "status":
+            print(json.dumps({"name": self.name, "vm": vm["status"] if vm else "Absent"}))
+            return
+        if args.op in ("click", "scroll", "key", "type"):
+            require(vm and vm["status"] == "Running", "Guest is down. No input sent.")
+            return self.act(args)
+        self.state.unlink(missing_ok=True)
+        if args.op == "up":
+            return self.up(vm)
+        require(vm and vm["status"] == "Running", "Start the guest with rr-sandbox up")
+        if args.op == "stop":
+            self.lima("stop", self.name, timeout=180)
+        elif args.op == "browser":
+            self.desktop("browser", args.url)
+        elif args.op == "headless":
+            save_png(args.output, self.desktop("headless", args.url))
+        elif args.op == "observe":
+            self.observe(args.output)
+        elif args.op == "run":
+            require(args.argv, "Specify a guest command")
+            self.desktop("run", *args.argv, data=sys.stdin.buffer.read() if args.stdin else b"",
+                         capture=False, timeout=300)
+
+
+def parse(argv):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--macos", action="store_true", help="Use a prepared rr-macos Lima guest")
+    sub = parser.add_subparsers(dest="op", required=True)
+    for name, help_text in [("up", "Provision or resume the private desktop"),
+                            ("status", "Show guest state"), ("stop", "Shut down, retaining guest files")]:
+        sub.add_parser(name, help=help_text)
+    sub.add_parser("browser", help="Open a guest browser").add_argument("url", type=url)
+    run = sub.add_parser("run", help="Run a trusted program inside the guest")
+    run.add_argument("--stdin", action="store_true", help="Forward standard input to the guest")
+    run.add_argument("argv", nargs=argparse.REMAINDER)
+    sub.add_parser("observe", help="Save a PNG and print a one-use token").add_argument("output", type=Path)
+    head = sub.add_parser("headless", help="Capture an isolated Chromium page using a fresh profile")
+    head.add_argument("url", type=url)
+    head.add_argument("output", type=Path)
+    for name in ("click", "scroll", "type", "key"):
+        p = sub.add_parser(name, help="Send guest input for a specific observation" +
+                           (" (literal UTF-8 on stdin)" if name == "type" else ""))
+        p.add_argument("token")
+        if name in ("click", "scroll"):
+            p.add_argument("x", type=int)
+            p.add_argument("y", type=int)
+        if name == "scroll":
+            p.add_argument("steps", type=int)
+        if name == "key":
+            p.add_argument("key")
+            p.add_argument("modifiers", nargs="*")
+    return parser.parse_args(argv)
+
+
+def main():
+    opts = parse(sys.argv[1:])
+    os.umask(0o077)
+    HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
+    sandbox = Sandbox(opts.macos)
+    with (HOME / (sandbox.name + ".lock")).open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        sandbox.dispatch(opts)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except BlockingIOError:
+        sys.exit("Another operation owns the desktop. Observe again when it finishes.")
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        sys.exit(f"{exc.cmd[0]} failed or timed out. Check guest state before retrying.")
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        sys.exit(str(exc))
