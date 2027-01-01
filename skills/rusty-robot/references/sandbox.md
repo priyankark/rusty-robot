@@ -20,8 +20,10 @@ See `docs/sandbox.md` in the checkout for setup and a prepared macOS guest.
 - For interactive work use `rr-sandbox browser https://example.org`. The guest
   profile persists across commands and stops. Host logins, clipboard, files and
   hardware are separate. Never import a user's browser profile or session tokens.
-  If sign-in is required, use an authorized guest sign-in flow or explain the
-  missing session. Never silently switch to a signed-in host window.
+  For an access check, a login screen answers the question. Report it and stop
+  without signing in. For tasks needing a login, follow the [desktop choice
+  rules](../SKILL.md#choose-the-desktop-before-observing-or-acting). Never
+  switch to a signed-in host window automatically.
 - Guest apps have network access. Only run trusted tools with `rr-sandbox run`.
   An isolated desktop does not authorize sending messages or publishing changes.
 

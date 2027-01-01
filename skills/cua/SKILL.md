@@ -5,11 +5,9 @@ description: Operate desktop apps and browsers through screenshots and native mo
 
 # Computer use with Rusty Robot
 
-Complete the user's task in the visible application. Use Rusty Robot's Rust API
-for input and capture unless the user selects another backend. This skill uses
-no model-specific tool names or agent runtime. It can be loaded as instructions
-by any agent; execution still requires a desktop, a code runner, and a way to
-inspect screenshots. Without visual input, use an available OCR/accessibility
+Use Rusty Robot for desktop input and capture unless the user selects another
+backend. Any agent can use these instructions with a desktop, a code runner
+and a way to inspect screenshots. Without visual input, use an available OCR/accessibility
 observer with geometry, or report the missing capability instead of guessing.
 
 Read [the Rust backend reference](references/rusty-robot.md) when setting up the
@@ -17,9 +15,35 @@ consumer or choosing an API. It includes a pinned dependency and coordinate,
 focus, input, and capture contracts. For direct native work, run a small
 Rust consumer through the host's execution tool.
 
-## Run without interrupting the user
+## Choose the desktop before observing or acting
 
-For background tasks prefer the source checkout's `scripts/rr-sandbox` launcher.
+Decide before launching apps, capturing screens, changing focus or sending input.
+
+1. **Honor an explicit choice.** “In sandbox” or “don't interrupt me” keeps
+   desktop work in the guest. “Use the open Safari window on my Mac” authorizes
+   that live target for this task. Reuse explicit fallback permission within
+   its scope without asking twice.
+2. **Default to isolation.** When the task allows, use an authorized API, CLI
+   or device tool that leaves the desktop alone. Run independent GUI work in
+   the sandbox automatically. Use its persistent browser to check guest logins.
+   Naming an app or account alone does not authorize live desktop access.
+3. **Ask once if live access is undecided.** If the task needs a live session
+   or native app, or the guest fails after bounded recovery, explain the
+   options and wait for permission before live access. For example,
+   “Gmail is signed out in the sandbox. Should I keep it isolated for you to
+   sign in there, or use your live browser and briefly take focus?”
+   If the user required isolation, report the limitation without proposing a
+   live switch. Without approval, continue independent work and pause only
+   the blocked step.
+
+On a permitted switch, discard old frames, coordinates and tokens. Verify the
+new target and check the last action's outcome before retrying. If the user
+takes back focus, stop live input and let them keep control. Desktop access
+alone never authorizes sending, publishing or deleting.
+
+## Sandbox workflow
+
+Use the source checkout's `scripts/rr-sandbox` launcher for guest work.
 Check `rr-sandbox status`, then use `rr-sandbox up` to resume the isolated VM.
 Use `rr-sandbox headless URL frame.png` for a single fresh Chromium render or
 `rr-sandbox browser URL` for a persistent guest browser. Inspect a fresh
@@ -29,10 +53,11 @@ one action like `rr-sandbox click TOKEN X Y` in original PNG pixels,
 Verify the result with another observation using a new filename. Target checks
 cover window identity and geometry, not the focused field. The guest has its own
 profile and network access. Use `rr-sandbox stop` when finished with a guest you
-started. See `docs/sandbox.md` in the checkout for setup. Never switch to host
-input or capture on a sandbox error, missing login or unavailable guest.
+started. See `docs/sandbox.md` in the checkout for setup. The launcher never
+falls back to host input or capture. Never copy host sessions into the guest.
+For an access check, a sign-in screen is a result. Report it without logging in.
 
-## Establish the target
+## Establish the target on the chosen desktop
 
 - Identify the OS, displays, permission state, and intended app/window. An
   available display or permission grant does not prove the session is unlocked.
@@ -87,7 +112,8 @@ Keep only one outstanding action/capture sequence per desktop controller.
 
 ## Recover and finish
 
-On focus loss, stop input, reacquire the intended target, and capture again.
+On focus loss, stop input. Reacquire the target only when doing so will not
+interrupt the user, then capture again.
 On a missed click or timeout, inspect the current state before retrying. Do not
 blindly repeat a submission or other action that might already have succeeded.
 If recovery produces no new evidence or the required capability is unavailable,

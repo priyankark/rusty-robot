@@ -5,21 +5,42 @@ description: Use Rusty Robot for isolated background browser and desktop tasks, 
 
 # Rusty Robot
 
-## Choose where input goes
+## Choose the desktop before observing or acting
 
-- Prefer the [sandbox](references/sandbox.md) for background work, agent
-  experiments, or when the user wants to keep using their computer. Start with
-  `rr-sandbox status`. Use only the guest for input and observation. Missing
-  tooling, authentication or focus must never trigger a host desktop fallback.
-- If the task depends on an existing host login, file or physical device, prefer
-  a suitable authorized API or device tool. A VM has separate sessions. Explain
-  any host interaction required before interrupting someone's active work.
-- For native integrations use `rusty-robot-desktop` (import `rusty_robot`) or
-  `@priyankark/rusty-robot` from https://github.com/priyankark/rusty-robot.
-  Preserve authentication, focus policy and input ownership. The optional
-  sandbox launcher is distributed in the source checkout.
+Decide before launching apps, capturing screens, changing focus or sending input.
 
-## Working sequence
+1. **Honor an explicit choice.** “In sandbox” or “don't interrupt me” keeps
+   desktop work in the guest. “Use the open Safari window on my Mac” authorizes
+   that live target for this task. Reuse explicit fallback permission within
+   its scope without asking twice.
+2. **Default to isolation.** When the task allows, use an authorized API, CLI
+   or device tool that leaves the desktop alone. Run independent GUI work in
+   the sandbox automatically. Use its persistent browser to check guest logins.
+   Naming an app or account alone does not authorize live desktop access.
+3. **Ask once if live access is undecided.** If the task needs a live session
+   or native app, or the guest fails after bounded recovery, explain the
+   options and wait for permission before live access. For example,
+   “Gmail is signed out in the sandbox. Should I keep it isolated for you to
+   sign in there, or use your live browser and briefly take focus?”
+   If the user required isolation, report the limitation without proposing a
+   live switch. Without approval, continue independent work and pause only
+   the blocked step.
+
+On a permitted switch, discard old frames, coordinates and tokens. Verify the
+new target and check the last action's outcome before retrying. If the user
+takes back focus, stop live input and let them keep control. Desktop access
+alone never authorizes sending, publishing or deleting.
+
+For the [sandbox](references/sandbox.md), start with `rr-sandbox status` and
+follow the guest workflow. The launcher ships in the source checkout and never
+falls back to the host.
+
+## Native integrations
+
+Use `rusty-robot-desktop` (import `rusty_robot`) or
+`@priyankark/rusty-robot` from https://github.com/priyankark/rusty-robot.
+Preserve authentication, focus policy and input ownership. Run these checks
+only on the selected desktop.
 
 1. Identify OS, interactive session, crate revision, and the consumer's current
    input/capture path. Start with permission queries, display enumeration, and
