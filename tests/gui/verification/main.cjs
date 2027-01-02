@@ -3,6 +3,10 @@ const { app, BrowserWindow, screen, clipboard } = require('electron');
 const readline = require('node:readline');
 const path = require('node:path');
 const net = require('node:net');
+// The Linux compositor can interrupt one smooth scroll animation when a
+// single native request reverses both axes. Keep native wheel input and
+// exact offset checks, but remove animation from this QA window.
+if (process.platform === 'linux') app.commandLine.appendSwitch('disable-smooth-scrolling');
 app.commandLine.appendSwitch('force-color-profile', 'srgb');
 app.commandLine.appendSwitch('force-raster-color-profile', 'srgb');
 let window;
