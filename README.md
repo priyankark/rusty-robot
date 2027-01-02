@@ -19,7 +19,7 @@ you can keep using your computer.
 | Build a Rust application | [Rust quick start](#rust-quick-start) |
 | Use JavaScript or TypeScript | [Node.js](#nodejs) |
 
-**Which version should I install?** [GitHub v0.1.5](https://github.com/priyankark/rusty-robot/releases/tag/v0.1.5)
+**Which version should I install?** [GitHub v0.1.6](https://github.com/priyankark/rusty-robot/releases/tag/v0.1.6)
 includes the sandbox launcher in the source checkout and a prebuilt Node archive.
 [crates.io](https://crates.io/crates/rusty-robot-desktop) and
 [npm](https://www.npmjs.com/package/@priyankark/rusty-robot) carry 0.1.4.
@@ -114,7 +114,7 @@ rusty-robot-desktop = "0.1.4"
 ```
 
 For `TargetWindow::require_unchanged`, replace the dependency line with
-`rusty-robot-desktop = { git = "https://github.com/priyankark/rusty-robot", tag = "v0.1.5" }`.
+`rusty-robot-desktop = { git = "https://github.com/priyankark/rusty-robot", tag = "v0.1.6" }`.
 
 Save this as `src/main.rs`. Running `cargo run` on an interactive desktop
 captures the main display to `screen.png`. On macOS, grant Screen Recording
@@ -151,7 +151,7 @@ node -e "console.log(require('@priyankark/rusty-robot').getPermissions())"
 ```
 
 The package includes prebuilt binaries for seven targets. See the
-[Node guide](packages/node/README.md) for the v0.1.5 archive, supported
+[Node guide](packages/node/README.md) for the v0.1.6 archive, supported
 platforms, and asynchronous capture and resizing. To build from a checkout,
 run `node scripts/build-node.cjs`.
 

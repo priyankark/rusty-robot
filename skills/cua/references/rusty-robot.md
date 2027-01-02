@@ -5,7 +5,7 @@ and add this dependency to a Cargo binary project:
 
 ```toml
 [dependencies]
-rusty-robot-desktop = { git = "https://github.com/priyankark/rusty-robot", tag = "v0.1.5", features = ["media"] }
+rusty-robot-desktop = { git = "https://github.com/priyankark/rusty-robot", tag = "v0.1.6", features = ["media"] }
 ```
 
 This tag includes `TargetWindow::require_unchanged`. The Rust backend needs

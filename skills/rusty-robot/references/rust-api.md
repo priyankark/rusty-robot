@@ -7,7 +7,7 @@ Use Rust 1.88+ and add the core package:
 rusty-robot-desktop = "0.1.4"
 
 # For TargetWindow::require_unchanged, replace the dependency above with
-# rusty-robot-desktop = { git = "https://github.com/priyankark/rusty-robot", tag = "v0.1.5" }
+# rusty-robot-desktop = { git = "https://github.com/priyankark/rusty-robot", tag = "v0.1.6" }
 ```
 
 Inspect without moving or typing:

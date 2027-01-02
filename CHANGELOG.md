@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6 — 2027-01-01
 
 - Query macOS foreground ownership synchronously for tools without an AppKit event loop. Check clipboard ownership before rollback.
 - Check image dimensions before decoding, respect cancellation before pressing a drag button and protect archived benchmark output.

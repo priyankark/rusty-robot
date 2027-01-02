@@ -1,5 +1,14 @@
 # Validation record
 
+## 0.1.6 release preparation — 2027-01-01
+
+The code going into this patch passed [Rust contracts](https://github.com/priyankark/rusty-robot/actions/runs/53235783735)
+and [native desktop validation](https://github.com/priyankark/rusty-robot/actions/runs/53235783699)
+at `8ccc9c7`. The hosted macOS test checked focus changes between two applications.
+[PR #62](https://github.com/priyankark/rusty-robot/pull/62) also passed the seven-target Node build and install checks.
+The local sandbox tests used Debian on Apple silicon. They did not exercise
+the optional macOS guest or automate the host desktop.
+
 ## Release and registry checks — 2027-01-01
 
 The follow-up switches the Apple silicon package build and install checks to

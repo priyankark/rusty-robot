@@ -5,7 +5,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 npm = "0.1.4"
 cargo = "0.1.4"
-release = "0.1.5"
+release = "0.1.6"
 repo = "https://github.com/priyankark/rusty-robot"
 archive = f"{repo}/releases/download/v{release}/priyankark-rusty-robot-{release}.tgz"
 

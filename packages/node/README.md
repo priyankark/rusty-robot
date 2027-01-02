@@ -10,10 +10,10 @@ Choose one installation method. For the npm release, run
 npm install @priyankark/rusty-robot@0.1.4
 ```
 
-For the [GitHub v0.1.5 release](https://github.com/priyankark/rusty-robot/releases/tag/v0.1.5), install its archive directly.
+For the [GitHub v0.1.6 release](https://github.com/priyankark/rusty-robot/releases/tag/v0.1.6), install its archive directly.
 
 ```sh
-npm install https://github.com/priyankark/rusty-robot/releases/download/v0.1.5/priyankark-rusty-robot-0.1.5.tgz
+npm install https://github.com/priyankark/rusty-robot/releases/download/v0.1.6/priyankark-rusty-robot-0.1.6.tgz
 ```
 
 Save this as `capture.cjs`, then run `node capture.cjs`:
