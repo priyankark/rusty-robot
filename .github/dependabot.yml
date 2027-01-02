@@ -1,7 +1,10 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directory: /
+    directories:
+      - /
+      - /tools/benchmark-demo
+      - /tools/rust-ecosystem-benchmark
     groups:
       napi:
         patterns: ["napi", "napi-derive", "napi-build", "napi-sys"]

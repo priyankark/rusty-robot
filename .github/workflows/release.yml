@@ -19,6 +19,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
         with:
           components: rustfmt, clippy
+      - run: python3 tools/sandbox/test_controller.py
+        if: runner.os == 'Linux'
+      - run: swiftc -typecheck -parse-as-library tools/sandbox/Viewer.swift
+        if: runner.os == 'macOS'
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo test --workspace --all-features --locked

@@ -90,15 +90,14 @@ Keep the desktop available while the suite runs.
 
 ```sh
 npm ci --prefix tests/gui
+node tests/gui/node_modules/electron/install.js
 cargo test --test desktop -- --ignored --test-threads=1
 ```
 
-The fixture needs Node.js and Electron. If npm reports that Electron's install
-script was deferred, install its runtime explicitly:
-
-```sh
-node tests/gui/node_modules/electron/install.js
-```
+Use Node 22.12 or newer for the test fixture (CI uses Node 24). The fixture
+pins its Electron runtime via an npm override. Run the explicit install step
+above before the native tests. The published Node package does not depend on
+Electron.
 
 The secondary-display case requires two active displays. On a single display,
 run the other cases explicitly and report the omission:
