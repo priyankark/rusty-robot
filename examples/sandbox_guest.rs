@@ -3,7 +3,7 @@ use rusty_robot::{Bitmap, Point, Robot, ScrollUnit, TargetWindow, image::encode_
 use serde_json::{Value, json};
 use std::{
     env,
-    io::{self, Read, Write},
+    io::{self, BufRead, Read, Write},
     process::Command,
 };
 
@@ -67,12 +67,86 @@ fn point(frame: &Bitmap, w: &TargetWindow, x: i64, y: i64) -> Result<Point> {
     Ok(p)
 }
 
+// Private interactive connection. One line of JSON events requests one frame.
+// An empty reply means no pixels changed. No events or images go to disk.
+fn viewer() -> Result<()> {
+    if !cfg!(target_os = "linux") {
+        return Err("The viewer needs the private Linux display".into());
+    }
+    Robot.set_mouse_delay(0)?;
+    let mut input = io::stdin().lock();
+    let mut output = io::stdout().lock();
+    let mut previous = Vec::new();
+    loop {
+        let mut line = Vec::new();
+        if input.by_ref().take(65537).read_until(b'\n', &mut line)? == 0 {
+            return Ok(());
+        }
+        if line.len() > 65536 || line.last() != Some(&b'\n') {
+            return Err("Bad viewer request".into());
+        }
+        let events: Vec<Value> = serde_json::from_slice(&line)?;
+        for event in events {
+            let number = |k: &str| event[k].as_i64().ok_or("Expected a number");
+            match event["op"].as_str() {
+                Some("click" | "scroll" | "move") => {
+                    let (x, y) = (number("x")?, number("y")?);
+                    if !(0..1440).contains(&x) || !(0..900).contains(&y) {
+                        return Err("Outside guest display".into());
+                    }
+                    Robot.move_mouse(x, y)?;
+                    if event["op"] == "click" {
+                        Robot.mouse_click(Some("left"), false)?;
+                    } else if event["op"] == "scroll" {
+                        Robot.scroll(0, number("steps")?.clamp(-8, 8), ScrollUnit::WheelSteps)?;
+                    }
+                }
+                Some("text") => {
+                    let text = event["text"].as_str().ok_or("Missing text")?;
+                    if text.chars().any(char::is_control) {
+                        return Err("Unexpected control character".into());
+                    }
+                    Robot.type_string(text)?;
+                }
+                Some("key") => {
+                    let mut mods = Vec::new();
+                    if event["shift"] == true {
+                        mods.push("shift");
+                    }
+                    if event["ctrl"] == true {
+                        mods.push("control");
+                    }
+                    Robot.key_tap(event["key"].as_str().ok_or("Missing key")?, &mods)?;
+                }
+                _ => return Err("Unknown viewer event".into()),
+            }
+        }
+        let frame = Robot.capture(None)?;
+        if (frame.width, frame.height) != (1440, 900) {
+            return Err("Unexpected guest resolution".into());
+        }
+        let data = if previous == frame.image {
+            Vec::new()
+        } else {
+            let png = encode_png(&frame, true)?;
+            previous = frame.image;
+            png
+        };
+        output.write_all(&u32::try_from(data.len())?.to_be_bytes())?;
+        output.write_all(&data)?;
+        output.flush()?;
+    }
+}
+
 fn main() -> Result<()> {
     let boot = boot_id()?;
     if Robot.get_accessibility_permission()? == Some(false)
         || Robot.get_screen_capture_permission()? == Some(false)
     {
         return Err("Grant input and screen capture permissions inside the guest".into());
+    }
+    if env::args().nth(1).as_deref() == Some("viewer") {
+        return viewer();
     }
     let request: Value = serde_json::from_reader(io::stdin().take(65537))?;
     let w = active()?;

@@ -1,8 +1,10 @@
 """Exercise the real guest. Use a dedicated test VM/profile with no personal tabs."""
 import json
 from pathlib import Path
+import runpy
 import secrets
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -15,6 +17,58 @@ def rr(*args, data=b"", reject=False):
     if reject == (proc.returncode == 0):
         raise RuntimeError(f"Unexpected result for {args[0]}: {proc.stderr.decode()}")
     return proc.stdout
+
+
+def viewer_smoke(folder, see):
+    tools = Path(__file__).resolve().parent
+    test = folder / "viewer-smoke"
+    subprocess.run(["swiftc", "-parse-as-library", "-D", "OFFSCREEN_TEST", tools / "Viewer.swift",
+                    tools / "ViewerSmoke.swift", "-o", test], check=True)
+    sandbox = runpy.run_path(str(CLI))["Sandbox"](False)
+    assert sandbox.viewer_state() == "detached"
+    # Use the CLI in a separate process, so the test covers lock inheritance
+    # after the launcher exits. Even failed recall attempts stay offscreen.
+    def launch(*args, reject=False):
+        entry = """import runpy, sys
+binary = sys.argv.pop(1)
+controller = runpy.run_path(sys.argv.pop(1))
+controller["Sandbox"].build_viewer = lambda self: binary
+controller["main"]()"""
+        proc = subprocess.run([sys.executable, "-c", entry, test, CLI, "open", *args],
+                              capture_output=True, timeout=40)
+        if reject == (proc.returncode == 0):
+            raise RuntimeError("Unexpected viewer launch result: " + proc.stderr.decode())
+        return proc.stderr
+
+    old = see("Received Isolated 42")
+    launch()
+    try:
+        assert json.loads(rr("status"))["viewer"] == "attached"
+        rr("observe", folder / "private.png", reject=True)
+        assert not (folder / "private.png").exists()
+        rr("key", old, "enter", reject=True)
+        rr("run", "true", reject=True)
+        launch("https://example.org", reject=True)
+        launch()
+        deadline = time.monotonic() + 5
+        raised = sandbox.handoff / "raised"
+        while not raised.exists() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert raised.exists()
+        raised.unlink()
+    finally:
+        rr("detach")
+    sandbox.wait_for_user(2)
+    rr("key", old, "enter", reject=True)
+    see("Received Viewer+42@Demo!")
+    (sandbox.handoff / "test-close").touch()
+    assert b"remains paused" in launch("--wait", reject=True)
+    rr("observe", folder / "closed.png", reject=True)
+    (sandbox.handoff / "test-done").touch()
+    launch("--wait")
+    see("Received Viewer+42@Demo!")
+    print("PASS: close stays private, Done & Resume releases control")
+    print("PASS: offscreen AppKit viewer, private input, exclusive handoff, recall, detach and fresh observation")
 
 
 def exercise(folder, url, marker):
@@ -49,6 +103,8 @@ def exercise(folder, url, marker):
     rr("key", see(marker), "enter")
     token = see("Received Isolated 42")
     rr("click", token, -1, 100, reject=True)
+    if sys.platform == "darwin":
+        viewer_smoke(folder, see)
     print("PASS: headless PNG, guest click, text and Enter, observed form value, stale and invalid clicks")
 
 

@@ -15,6 +15,7 @@ case "$(uname -s)" in
                 exec systemd-run --user --collect --quiet --setenv=DISPLAY --setenv=XAUTHORITY \
                     chromium --no-first-run --no-default-browser-check --disable-sync \
                     --user-data-dir="$HOME/.rr-chromium" --start-maximized "$1" ;;
+            viewer) exec "$HOME/.rr-guest" viewer ;;
             headless)
                 profile=$(mktemp -d)
                 trap 'rm -rf "$profile"' EXIT

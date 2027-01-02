@@ -9,8 +9,9 @@ or a browser profile on its own still shares host input.
 
 Find `rr-sandbox` on PATH or use `scripts/rr-sandbox` from a trusted checkout with
 sandbox support. Cargo and npm packages alone do not install the launcher.
-Run `rr-sandbox status`. On this path, never open, focus, type into or screenshot
-host apps, even if the VM fails. Use `rr-sandbox up` to resume a stopped guest or
+Run `rr-sandbox status`. If the viewer is attached or paused, see the handoff
+rules below. Keep all automated input and observation inside the VM, even on
+failure. Use `rr-sandbox up` to resume a stopped guest or
 refresh its driver. First use provisions Debian, Chromium, Openbox and Xvfb.
 It requires Lima 2.x, Python 3.9+, Cargo and the matching Rust Linux musl target.
 See `docs/sandbox.md` in the checkout for setup and a prepared macOS guest.
@@ -20,12 +21,31 @@ See `docs/sandbox.md` in the checkout for setup and a prepared macOS guest.
 - For interactive work use `rr-sandbox browser https://example.org`. The guest
   profile persists across commands and stops. Host logins, clipboard, files and
   hardware are separate. Never import a user's browser profile or session tokens.
-  For an access check, a login screen answers the question. Report it and stop
-  without signing in. For tasks needing a login, follow the [desktop choice
-  rules](../SKILL.md#choose-the-desktop-before-observing-or-acting). Never
-  switch to a signed-in host window automatically.
 - Guest apps have network access. Only run trusted tools with `rr-sandbox run`.
   An isolated desktop does not authorize sending messages or publishing changes.
+
+## Private handoff
+
+For an access check, report a login screen and stop. When the requested task
+actually requires sign-in, QR linking, MFA or a human decision, verify the
+intended service and briefly tell the user what to do. On a Mac with the Linux
+guest, run `rr-sandbox open --wait` to bring the current guest window forward
+once. The user clicks inside to type, finishes the step, clears any visible
+secrets and clicks **Done & Resume**. For a fresh sign-in request, an optional
+trusted HTTPS URL opens in the persistent guest browser. Leave routine work
+in the background. If the user ruled out interruptions, defer the handoff.
+
+- The viewer is the only host window expected here. Never control it through
+  native host automation. Keep passwords, QR codes and second factors out of
+  chat, commands, logs and shared images.
+- Check `rr-sandbox status` if waiting ends unexpectedly. While `viewer` is
+  `attached` or `paused`, leave the user in control. Do not observe, run guest
+  commands, stop the VM, repeatedly raise the viewer or use `detach` to bypass
+  the pause. Closing or disconnecting keeps automation paused. Reopen only
+  when requested. `rr-sandbox detach` is an explicit user release.
+- After `detached`, discard all old tokens, observe afresh and verify the
+  outcome before proceeding. Release of control never proves sign-in succeeded
+  or grants authority for further consequential actions.
 
 ## Observe, act, verify
 

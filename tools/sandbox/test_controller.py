@@ -1,5 +1,6 @@
 """Controller contracts. No VM, live input, network or screen permissions needed."""
 from pathlib import Path
+import fcntl
 import json
 import runpy
 import subprocess
@@ -19,12 +20,65 @@ class Controller(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.guest = Sandbox(False)
         self.guest.state = Path(d.name) / "session.frame"
+        self.guest.handoff = Path(d.name) / "handoff"
         self.token = "current"
         self.action = parse(["key", self.token, "enter"])
         self.issue()
 
     def issue(self, when=100):
         self.guest.state.write_text(json.dumps({"token": self.token, "frame": {}, "time": when}))
+
+    def test_handoff_blocks_input_capture_and_alternate_paths(self):
+        folder = self.guest.handoff
+        folder.mkdir()
+        (folder / "paused").touch()
+        with patch.object(self.guest, "info", return_value=running), patch.object(self.guest, "lima") as lima:
+            with (folder / "owner").open("a") as owner:
+                fcntl.flock(owner, fcntl.LOCK_EX)
+                self.assertEqual(self.guest.viewer_state(), "attached")
+                for args in (["observe", "blocked.png"], ["run", "true"], ["headless", "about:blank", "x"],
+                             ["key", "current", "enter"], ["up"], ["stop"], ["browser", "about:blank"],
+                             ["open", "about:blank"]):
+                    with self.subTest(args=args), self.assertRaises(RuntimeError):
+                        self.guest.dispatch(parse(args))
+                self.guest.dispatch(parse(["open"]))
+                self.assertTrue((folder / "front").exists())
+                with self.assertRaisesRegex(RuntimeError, "Still waiting"):
+                    self.guest.wait_for_user(0)
+            # A crash releases the kernel lock but leaves the privacy marker.
+            self.assertEqual(self.guest.viewer_state(), "paused")
+            with self.assertRaisesRegex(RuntimeError, "remains paused"):
+                self.guest.wait_for_user(1)
+            with self.assertRaises(RuntimeError):
+                self.guest.dispatch(self.action)
+            lima.assert_not_called()
+
+    def test_open_invalidates_frames_and_requires_explicit_resume(self):
+        def launch(_):
+            self.guest.handoff.mkdir()
+            (self.guest.handoff / "paused").touch()
+            raise RuntimeError("disconnected")
+
+        with patch.object(self.guest, "info", return_value=running), patch.object(self.guest, "up"), \
+                patch.object(self.guest, "desktop") as desktop, patch.object(self.guest, "build_viewer"), \
+                patch.object(self.guest, "launch_viewer", side_effect=launch):
+            with self.assertRaisesRegex(RuntimeError, "disconnected"):
+                self.guest.dispatch(parse(["open", "--wait", "https://example.org/"]))
+            desktop.assert_called_once_with("browser", "https://example.org/")
+            self.assertFalse(self.guest.state.exists())
+            self.assertEqual(self.guest.viewer_state(), "paused")
+            with patch("builtins.print"):
+                self.guest.dispatch(parse(["detach"]))
+                self.guest.wait_for_user(1)
+            self.assertEqual(self.guest.viewer_state(), "detached")
+            with self.assertRaisesRegex(RuntimeError, "Observe"):
+                self.guest.dispatch(self.action)
+
+    def test_viewer_rejects_unsupported_guest_before_launch(self):
+        self.guest.mac = True
+        with patch.object(self.guest, "up") as up, self.assertRaisesRegex(RuntimeError, "Linux sandbox"):
+            self.guest.open_viewer(None, None)
+        up.assert_not_called()
 
     def test_no_guest_no_action(self):
         with patch.object(self.guest, "desktop") as desktop:

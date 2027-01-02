@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Control a private Lima desktop. All GUI operations execute in the guest."""
+"""Control a private Lima desktop. Only the interactive viewer opens a host window."""
 import argparse
 import fcntl
 import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import subprocess
 import sys
 import time
@@ -52,6 +53,7 @@ class Sandbox:
         self.mac = mac
         self.name = "rr-macos" if mac else "rr-default"
         self.state = HOME / (self.name + ".frame")
+        self.handoff = HOME.parent / (self.name + ".handoff")
         self.env = dict(os.environ, LIMA_HOME=str(HOME))
         for key in ("SSH", "SSH_AUTH_SOCK", "LIMA_INSTANCE", "DISPLAY", "XAUTHORITY"):
             self.env.pop(key, None)
@@ -70,9 +72,11 @@ class Sandbox:
                 return vm
         return None
 
+    def shell_args(self, *args):
+        return ["shell", "--workdir=/", "--preserve-env=false", self.name, "--", *args]
+
     def guest(self, *args, **options):
-        return self.lima("shell", "--workdir=/", "--preserve-env=false", self.name,
-                         "--", *args, **options)
+        return self.lima(*self.shell_args(*args), **options)
 
     def desktop(self, *args, **options):
         return self.guest("sh", "-c", (TOOLS / "desktop.sh").read_text(),
@@ -134,11 +138,109 @@ class Sandbox:
             payload["text"] = sys.stdin.buffer.read(65537).decode("utf-8")
         self.request(dict(payload, frame=current["frame"]))
 
+    def viewer_state(self):
+        if not self.handoff.exists():
+            return "detached"
+        with (self.handoff / "owner").open("a") as owner:
+            try:
+                fcntl.flock(owner, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return "attached"
+        # Closing the window or losing the connection never implies consent.
+        return "paused" if (self.handoff / "paused").exists() else "detached"
+
+    def detach(self):
+        if self.viewer_state() == "attached":
+            (self.handoff / "detach").touch()
+            deadline = time.monotonic() + 10
+            while self.viewer_state() == "attached":
+                require(time.monotonic() < deadline, "Viewer busy. Finish in the viewer.")
+                time.sleep(0.1)
+            require(self.viewer_state() == "detached", "Unexpected disconnect. Automation remains paused.")
+        else:
+            (self.handoff / "paused").unlink(missing_ok=True)
+        print("Viewer detached. Guest automation available.")
+
+    def build_viewer(self):
+        require(sys.platform == "darwin" and not self.mac,
+                "The interactive viewer requires a Mac host and the Linux sandbox")
+        require(shutil.which("swiftc"), "Install Xcode Command Line Tools for the viewer")
+        source = TOOLS / "Viewer.swift"
+        binary = ROOT / "target" / "rr-viewer"
+        binary.parent.mkdir(exist_ok=True)
+        if not binary.exists() or binary.stat().st_mtime_ns < source.stat().st_mtime_ns:
+            subprocess.run(["swiftc", "-parse-as-library", str(source), "-o", str(binary)],
+                           check=True, timeout=180)
+        return binary
+
+    def launch_viewer(self, binary):
+        # Connect the viewer and driver directly. Nothing listens on a port.
+        folder = self.handoff
+        folder.mkdir(exist_ok=True, mode=0o700)
+        for flag in ("front", "ready", "detach"):
+            (folder / flag).unlink(missing_ok=True)
+        (folder / "paused").touch()
+        cmd = self.shell_args("sh", "-c", (TOOLS / "desktop.sh").read_text(), "rr-desktop", "viewer")
+        with (folder / "owner").open("a") as owner:
+            fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            guest = subprocess.Popen(["limactl", "--tty=false", *cmd], env=self.env,
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, start_new_session=True)
+            try:
+                viewer = subprocess.Popen([binary, folder], pass_fds=(owner.fileno(),),
+                                          stdin=guest.stdout, stdout=guest.stdin,
+                                          stderr=subprocess.DEVNULL, start_new_session=True)
+            finally:
+                guest.stdout.close()
+                guest.stdin.close()
+        deadline = time.monotonic() + 20
+        while not (folder / "ready").exists():
+            require(viewer.poll() is None and guest.poll() is None,
+                    "Viewer failed to connect. Automation paused. Retry rr-sandbox open.")
+            if time.monotonic() >= deadline:
+                viewer.terminate()
+                raise RuntimeError("Viewer timed out. Automation paused. Retry rr-sandbox open.")
+            time.sleep(0.05)
+
+    def open_viewer(self, vm, url):
+        state = self.viewer_state()
+        require(not url or state == "detached", "Finish the existing handoff before navigating")
+        if state == "attached":
+            (self.handoff / "front").touch()
+            return
+        binary = self.build_viewer()
+        self.state.unlink(missing_ok=True)
+        if not vm or vm["status"] != "Running" or state == "detached":
+            self.up(vm)
+        if not url and state == "detached":
+            active = self.desktop("run", "xprop", "-root", "_NET_ACTIVE_WINDOW")
+            if b"window id # 0x" not in active or active.strip().endswith(b" 0x0"):
+                url = "about:blank"
+        if url:
+            self.desktop("browser", url)
+        self.launch_viewer(binary)
+        print("Automation paused. Finish in the viewer and click Done & Resume.", flush=True)
+
+    def wait_for_user(self, timeout):
+        deadline = time.monotonic() + timeout
+        while self.viewer_state() == "attached":
+            require(time.monotonic() < deadline, "Still waiting. Viewer left open.")
+            time.sleep(0.25)
+        require(self.viewer_state() == "detached", "Viewer closed. Automation remains paused.")
+        print("Viewer detached. Observe again before continuing.")
+
     def dispatch(self, args):
         vm = self.info()
         if args.op == "status":
-            print(json.dumps({"name": self.name, "vm": vm["status"] if vm else "Absent"}))
+            print(json.dumps({"name": self.name, "vm": vm["status"] if vm else "Absent",
+                              "viewer": self.viewer_state()}))
             return
+        if args.op == "open":
+            return self.open_viewer(vm, args.url)
+        if args.op == "detach":
+            return self.detach()
+        if self.viewer_state() != "detached":
+            raise RuntimeError("Private handoff in progress. Await Done & Resume or reopen with rr-sandbox open.")
         if args.op in ("click", "scroll", "key", "type"):
             require(vm and vm["status"] == "Running", "Guest is down. No input sent.")
             return self.act(args)
@@ -167,6 +269,10 @@ def parse(argv):
     for name, help_text in [("up", "Provision or resume the private desktop"),
                             ("status", "Show guest state"), ("stop", "Shut down, retaining guest files")]:
         sub.add_parser(name, help=help_text)
+    viewer = sub.add_parser("open", help="Bring the private Linux desktop forward on macOS")
+    viewer.add_argument("url", nargs="?", type=url, help="Optional page in the persistent guest browser")
+    viewer.add_argument("--wait", action="store_true", help="Wait up to 15 minutes for Done & Resume")
+    sub.add_parser("detach", help="End private control and allow guest automation to resume")
     sub.add_parser("browser", help="Open a guest browser").add_argument("url", type=url)
     run = sub.add_parser("run", help="Run a trusted program inside the guest")
     run.add_argument("--stdin", action="store_true", help="Forward standard input to the guest")
@@ -198,6 +304,8 @@ def main():
     with (HOME / (sandbox.name + ".lock")).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         sandbox.dispatch(opts)
+    if opts.op == "open" and opts.wait:
+        sandbox.wait_for_user(900)
 
 
 if __name__ == "__main__":

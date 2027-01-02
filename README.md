@@ -65,6 +65,10 @@ rr-sandbox observe first.png
 rr-sandbox stop
 ```
 
+For sign-in on a Mac, run `rr-sandbox open --wait` to bring the Linux guest
+forward. Click **Done & Resume** to return control. Closing the window keeps
+automation paused. See [private handoff](docs/sandbox.md#bring-the-guest-forward-for-sign-in).
+
 ## Capabilities and platforms
 
 For unreleased source APIs, see [desktop automation recipes](docs/automation.md):

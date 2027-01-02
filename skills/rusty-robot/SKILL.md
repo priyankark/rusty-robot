@@ -19,9 +19,8 @@ Decide before launching apps, capturing screens, changing focus or sending input
    Naming an app or account alone does not authorize live desktop access.
 3. **Ask once if live access is undecided.** If the task needs a live session
    or native app, or the guest fails after bounded recovery, explain the
-   options and wait for permission before live access. For example,
-   “Gmail is signed out in the sandbox. Should I keep it isolated for you to
-   sign in there, or use your live browser and briefly take focus?”
+   options and wait for permission before live access. Use the private
+   handoff below for login prompts in the guest.
    If the user required isolation, report the limitation without proposing a
    live switch. Without approval, continue independent work and pause only
    the blocked step.
@@ -32,8 +31,10 @@ takes back focus, stop live input and let them keep control. Desktop access
 alone never authorizes sending, publishing or deleting.
 
 For the [sandbox](references/sandbox.md), start with `rr-sandbox status` and
-follow the guest workflow. The launcher ships in the source checkout and never
-falls back to the host.
+follow the guest workflow. If the task requires a person to sign in or approve
+a step, bring the guest forward once with `rr-sandbox open --wait` on macOS.
+Follow the [private handoff rules](references/sandbox.md#private-handoff)
+before doing so. The launcher never falls back to host input.
 
 ## Native integrations
 

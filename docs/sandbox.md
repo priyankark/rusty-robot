@@ -33,6 +33,41 @@ the Rust guest from this checkout with rust-lld. No Rust toolchain is needed in
 the guest. A macOS host needs no Accessibility or Screen Recording grants for
 this workflow.
 
+## Bring the guest forward for sign-in
+
+On a Mac with Xcode Command Line Tools, the launcher compiles a small AppKit
+viewer on first use. It can start the default Linux guest for you.
+
+```sh
+rr-sandbox open https://web.whatsapp.com/
+# Or, to take over the current guest tab and wait for the user
+rr-sandbox open --wait
+rr-sandbox status
+rr-sandbox detach
+```
+
+Click inside the guest to enable typing. Check the address bar before entering
+credentials or scanning a QR code. The viewer supports clicks, scrolling, text,
+navigation keys and common browser shortcuts. It has no host clipboard bridge.
+The viewer exchanges input and frames directly over pipes to Lima without a
+listening port. It does not save frames or keystrokes. The guest browser can
+retain history, cookies and signed-in accounts.
+
+**Done & Resume** closes the window and releases control after pending input is
+acknowledged. Hide any sensitive fields before resuming. The user can also run
+`rr-sandbox detach` to release control without shutting down the guest. Closing
+with the red button, quitting or losing the viewer keeps automation paused.
+Run `rr-sandbox open` without a URL to reopen or raise the existing viewer.
+The viewer never repeatedly takes back focus if you switch apps.
+
+While status reports `attached` or `paused`, the launcher blocks capture, input,
+guest commands and shutdown. The optional `--wait` returns on release, or exits
+with an error on close or after 15 minutes without forcing release. Once status
+shows `detached`, take a new observation. All earlier input tokens are invalid.
+The agent decides when a task needs a human. The launcher does not inspect pages
+to detect logins. The pause coordinates cooperating clients of this launcher.
+Other software with access to the same macOS account can bypass it.
+
 ## What stays isolated
 
 The Linux guest uses a private Xvfb display at 1440 × 900, an X authority cookie,
@@ -97,4 +132,6 @@ delivery on a dedicated Linux guest, run `rr-sandbox up` followed by
 `python3 tools/sandbox/smoke.py`. This opens a guest-only loopback page, tests
 a fresh headless render, clicks a text box, types and submits the form, verifies
 the received value in the browser title and rejects replay and invalid inputs.
-It leaves the result tab open for inspection. No external form receives data.
+On macOS it also runs the AppKit viewer offscreen against this form and checks
+exclusive access, recall, close, detach and explicit resume. It leaves the
+result tab open for inspection. No external form receives data.

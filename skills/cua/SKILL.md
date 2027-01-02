@@ -29,9 +29,8 @@ Decide before launching apps, capturing screens, changing focus or sending input
    Naming an app or account alone does not authorize live desktop access.
 3. **Ask once if live access is undecided.** If the task needs a live session
    or native app, or the guest fails after bounded recovery, explain the
-   options and wait for permission before live access. For example,
-   “Gmail is signed out in the sandbox. Should I keep it isolated for you to
-   sign in there, or use your live browser and briefly take focus?”
+   options and wait for permission before live access. Use the private
+   handoff below for login prompts in the guest.
    If the user required isolation, report the limitation without proposing a
    live switch. Without approval, continue independent work and pause only
    the blocked step.
@@ -55,7 +54,29 @@ cover window identity and geometry, not the focused field. The guest has its own
 profile and network access. Use `rr-sandbox stop` when finished with a guest you
 started. See `docs/sandbox.md` in the checkout for setup. The launcher never
 falls back to host input or capture. Never copy host sessions into the guest.
-For an access check, a sign-in screen is a result. Report it without logging in.
+
+## Private handoff
+
+For an access check, report a login screen and stop. When the requested task
+actually requires sign-in, QR linking, MFA or a human decision, verify the
+intended service and briefly tell the user what to do. On a Mac with the Linux
+guest, run `rr-sandbox open --wait` to bring the current guest window forward
+once. The user clicks inside to type, finishes the step, clears any visible
+secrets and clicks **Done & Resume**. For a fresh sign-in request, an optional
+trusted HTTPS URL opens in the persistent guest browser. Leave routine work
+in the background. If the user ruled out interruptions, defer the handoff.
+
+- The viewer is the only host window expected here. Never control it through
+  native host automation. Keep passwords, QR codes and second factors out of
+  chat, commands, logs and shared images.
+- Check `rr-sandbox status` if waiting ends unexpectedly. While `viewer` is
+  `attached` or `paused`, leave the user in control. Do not observe, run guest
+  commands, stop the VM, repeatedly raise the viewer or use `detach` to bypass
+  the pause. Closing or disconnecting keeps automation paused. Reopen only
+  when requested. `rr-sandbox detach` is an explicit user release.
+- After `detached`, discard all old tokens, observe afresh and verify the
+  outcome before proceeding. Release of control never proves sign-in succeeded
+  or grants authority for further consequential actions.
 
 ## Establish the target on the chosen desktop
 
