@@ -68,6 +68,10 @@ rr-sandbox observe first.png
 rr-sandbox stop
 ```
 
+The guest stays hidden by default. On a Mac, run `rr-sandbox preview` to watch
+the current task and `rr-sandbox hide` to hide it. For live desktop work, use
+the native API directly. See [desktop modes](docs/sandbox.md#choose-how-to-work).
+
 For sign-in on a Mac, run `rr-sandbox open --wait` to bring the Linux guest
 forward. Click **Done & Resume** to return control. Closing the window keeps
 automation paused. See [private handoff](docs/sandbox.md#bring-the-guest-forward-for-sign-in).

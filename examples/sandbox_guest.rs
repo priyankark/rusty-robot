@@ -67,9 +67,28 @@ fn point(frame: &Bitmap, w: &TargetWindow, x: i64, y: i64) -> Result<Point> {
     Ok(p)
 }
 
+// Xvfb captures omit the cursor. Mark its position on the preview copy only.
+fn preview_pointer(frame: &mut Bitmap, p: Point) {
+    for dy in -13..=13 {
+        for dx in -13..=13 {
+            let (x, y) = ((p.x + dx) as usize, (p.y + dy) as usize);
+            if x >= frame.width || y >= frame.height {
+                continue;
+            }
+            let bgra = match dx * dx + dy * dy {
+                81..=121 => [194, 242, 99, 255],
+                49..=80 | 122..=169 => [43, 28, 18, 255],
+                _ => continue,
+            };
+            let start = y * frame.byte_width + x * 4;
+            frame.image[start..start + 4].copy_from_slice(&bgra);
+        }
+    }
+}
+
 // Private interactive connection. One line of JSON events requests one frame.
 // An empty reply means no pixels changed. No events or images go to disk.
-fn viewer() -> Result<()> {
+fn viewer(read_only: bool) -> Result<()> {
     if !cfg!(target_os = "linux") {
         return Err("The viewer needs the private Linux display".into());
     }
@@ -85,6 +104,9 @@ fn viewer() -> Result<()> {
             return Err("Bad viewer request".into());
         }
         let events: Vec<Value> = serde_json::from_slice(&line)?;
+        if read_only && !events.is_empty() {
+            return Err("Preview does not accept input".into());
+        }
         for event in events {
             let number = |k: &str| event[k].as_i64().ok_or("Expected a number");
             match event["op"].as_str() {
@@ -120,9 +142,12 @@ fn viewer() -> Result<()> {
                 _ => return Err("Unknown viewer event".into()),
             }
         }
-        let frame = Robot.capture(None)?;
+        let mut frame = Robot.capture(None)?;
         if (frame.width, frame.height) != (1440, 900) {
             return Err("Unexpected guest resolution".into());
+        }
+        if read_only {
+            preview_pointer(&mut frame, Robot.get_mouse_pos()?);
         }
         let data = if previous == frame.image {
             Vec::new()
@@ -144,8 +169,11 @@ fn main() -> Result<()> {
     {
         return Err("Grant input and screen capture permissions inside the guest".into());
     }
-    if env::args().nth(1).as_deref() == Some("viewer") {
-        return viewer();
+    match env::args().nth(1).as_deref() {
+        Some("viewer") => return viewer(false),
+        Some("preview") => return viewer(true),
+        None => {}
+        _ => return Err("Unknown guest mode".into()),
     }
     let request: Value = serde_json::from_reader(io::stdin().take(65537))?;
     let w = active()?;

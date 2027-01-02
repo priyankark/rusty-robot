@@ -33,6 +33,33 @@ the Rust guest from this checkout with rust-lld. No Rust toolchain is needed in
 the guest. A macOS host needs no Accessibility or Screen Recording grants for
 this workflow.
 
+## Choose how to work
+
+| Mode | Interaction |
+| --- | --- |
+| Sandbox (headless) | Default. The guest runs out of sight. `browser` keeps the guest session. `headless` takes one fresh, stateless screenshot. |
+| Sandbox (preview) | Watch the agent on a Mac without sharing control. The viewer displays the Linux desktop and accepts no guest input. |
+| No sandbox | Use the Rusty Robot native API directly on the live desktop. This shares the user's mouse and keyboard and requires permission for that target. |
+
+```sh
+rr-sandbox preview https://example.org
+rr-sandbox status
+rr-sandbox observe watching.png
+rr-sandbox hide
+```
+
+Omit the URL to watch an existing task. A ring marks the guest pointer only
+in preview. The preview opens without asking macOS
+for keyboard focus. Closing it or clicking **Hide Preview** leaves the guest
+and automation running. `open` closes preview before handing control to a person.
+Use `preview` after release to watch again. Preview and handoff require Xcode
+Command Line Tools on the Mac host. Use `status` to distinguish `preview`,
+`attached` (private handoff), `paused`, and `detached` (no viewer).
+
+The agent skill selects a mode from the request and asks when the choice
+changes what's possible. The launcher always targets a guest and has no live
+fallback. Never disable Chromium's own sandbox to select a desktop.
+
 ## Bring the guest forward for sign-in
 
 On a Mac with Xcode Command Line Tools, the launcher compiles a small AppKit

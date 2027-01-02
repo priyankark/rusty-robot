@@ -1,4 +1,4 @@
 interface:
   display_name: "Rusty Robot"
   short_description: "Automate a private desktop or integrate Rusty Robot"
-  default_prompt: "Use $rusty-robot to choose a desktop, default to isolation, ask before unapproved live access and verify the result."
+  default_prompt: "Use $rusty-robot for desktop tasks. Default to a hidden sandbox, offer read-only preview, and ask before unapproved live access."

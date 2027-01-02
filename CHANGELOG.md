@@ -3,6 +3,7 @@
 ## 0.1.5 — 2027-01-01
 
 - Run Chromium and Rusty Robot on a private Linux desktop with the optional [sandbox launcher](https://github.com/priyankark/rusty-robot/blob/v0.1.5/docs/sandbox.md) from the source checkout.
+- Watch background work with a read-only `rr-sandbox preview` window and use `rr-sandbox hide` to continue out of sight.
 - Bring the guest forward on macOS for sign-in with `rr-sandbox open --wait`. Closing keeps automation paused until an explicit release.
 - Teach the Rusty Robot and computer-use skills to guide handoffs and ask before unapproved live desktop access.
 - Add `TargetWindow::require_unchanged` for focus, title and geometry checks before input.

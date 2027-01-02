@@ -24,6 +24,15 @@ See `docs/sandbox.md` in the checkout for setup and a prepared macOS guest.
 - Guest apps have network access. Only run trusted tools with `rr-sandbox run`.
   An isolated desktop does not authorize sending messages or publishing changes.
 
+## Watch the agent work
+
+Keep interactive tasks hidden by default. On macOS, use `rr-sandbox preview`
+to show the current Linux guest or supply a URL to navigate. The user watches
+without taking control. Continue observing and acting through the guest CLI.
+Do not automate the viewer window. Closing it or clicking **Hide Preview**
+leaves guest automation running. Hide a preview you started when finished.
+If status shows `attached` or `paused`, follow the handoff rules instead.
+
 ## Private handoff
 
 For an access check, report a login screen and stop. Keep routine work in the

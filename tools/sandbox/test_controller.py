@@ -38,7 +38,7 @@ class Controller(unittest.TestCase):
                 self.assertEqual(self.guest.viewer_state(), "attached")
                 for args in (["observe", "blocked.png"], ["run", "true"], ["headless", "about:blank", "x"],
                              ["key", "current", "enter"], ["up"], ["stop"], ["browser", "about:blank"],
-                             ["open", "about:blank"]):
+                             ["open", "about:blank"], ["preview"], ["hide"]):
                     with self.subTest(args=args), self.assertRaises(RuntimeError):
                         self.guest.dispatch(parse(args))
                 self.guest.dispatch(parse(["open"]))
@@ -54,7 +54,8 @@ class Controller(unittest.TestCase):
             lima.assert_not_called()
 
     def test_open_invalidates_frames_and_requires_explicit_resume(self):
-        def launch(_):
+        def launch(_, *, preview):
+            self.assertFalse(preview)
             self.guest.handoff.mkdir()
             (self.guest.handoff / "paused").touch()
             raise RuntimeError("disconnected")
@@ -73,6 +74,34 @@ class Controller(unittest.TestCase):
             self.assertEqual(self.guest.viewer_state(), "detached")
             with self.assertRaisesRegex(RuntimeError, "Observe"):
                 self.guest.dispatch(self.action)
+
+    def test_preview_allows_automation_and_hides_before_handoff(self):
+        with patch.object(self.guest, "info", return_value=running), patch.object(self.guest, "up"), \
+                patch.object(self.guest, "desktop", return_value=b"window id # 0x1") as desktop, \
+                patch.object(self.guest, "build_viewer", return_value="app"), \
+                patch.object(self.guest, "launch_viewer") as launch, patch("builtins.print"):
+            self.guest.dispatch(parse(["browser", "about:blank"]))
+            launch.assert_not_called()
+            self.guest.dispatch(parse(["preview"]))
+            launch.assert_called_once_with("app", preview=True)
+            self.guest.handoff.mkdir()
+            (self.guest.handoff / "preview").touch()
+            with (self.guest.handoff / "owner").open("a") as owner:
+                fcntl.flock(owner, fcntl.LOCK_EX)
+                self.assertEqual(self.guest.viewer_state(), "preview")
+                self.guest.dispatch(parse(["browser", "about:blank"]))
+                desktop.assert_called_with("browser", "about:blank")
+                with patch.object(self.guest, "detach", side_effect=RuntimeError("Busy")) as hide:
+                    with self.assertRaisesRegex(RuntimeError, "Busy"):
+                        self.guest.dispatch(parse(["open"]))
+                    hide.assert_called_once_with(preview_only=True)
+                    self.assertEqual(launch.call_count, 1)
+            self.assertEqual(self.guest.viewer_state(), "detached")
+            (self.guest.handoff / "paused").touch()
+            for cmd in ["hide", "preview"]:
+                with self.assertRaises(RuntimeError):
+                    self.guest.dispatch(parse([cmd]))
+                self.assertEqual(self.guest.viewer_state(), "paused")
 
     def test_viewer_rejects_unsupported_guest_before_launch(self):
         self.guest.mac = True

@@ -28,18 +28,31 @@ def viewer_smoke(folder, see):
     assert sandbox.viewer_state() == "detached"
     # Use the CLI in a separate process, so the test covers lock inheritance
     # after the launcher exits. Even failed recall attempts stay offscreen.
-    def launch(*args, reject=False):
+    def launch(*args, op="open", reject=False):
         entry = """import runpy, sys
 binary = sys.argv.pop(1)
 controller = runpy.run_path(sys.argv.pop(1))
 controller["Sandbox"].build_viewer = lambda self: binary
 controller["main"]()"""
-        proc = subprocess.run([sys.executable, "-c", entry, test, CLI, "open", *args],
+        proc = subprocess.run([sys.executable, "-c", entry, test, CLI, op, *args],
                               capture_output=True, timeout=40)
         if reject == (proc.returncode == 0):
             raise RuntimeError("Unexpected viewer launch result: " + proc.stderr.decode())
         return proc.stderr
 
+    launch(op="preview")
+    assert json.loads(rr("status"))["viewer"] == "preview"
+    rr("key", see("Received Isolated 42"), "enter")
+    rr("hide")
+    assert json.loads(rr("status"))["viewer"] == "detached"
+    # The guest preview endpoint also rejects nonempty input if a client misbehaves.
+    try:
+        sandbox.desktop("preview", data=b'[{"op":"key","key":"enter"}]\n')
+    except subprocess.CalledProcessError:
+        pass
+    else:
+        raise AssertionError("Read-only guest accepted input")
+    launch(op="preview")
     old = see("Received Isolated 42")
     launch()
     try:
@@ -48,6 +61,8 @@ controller["main"]()"""
         assert not (folder / "private.png").exists()
         rr("key", old, "enter", reject=True)
         rr("run", "true", reject=True)
+        rr("hide", reject=True)
+        launch(op="preview", reject=True)
         launch("https://example.org", reject=True)
         launch()
         deadline = time.monotonic() + 5
@@ -67,6 +82,7 @@ controller["main"]()"""
     (sandbox.handoff / "test-done").touch()
     launch("--wait")
     see("Received Viewer+42@Demo!")
+    print("PASS: passive preview, automation while watching, hide and exclusive takeover")
     print("PASS: close stays private, Done & Resume releases control")
     print("PASS: offscreen AppKit viewer, private input, exclusive handoff, recall, detach and fresh observation")
 

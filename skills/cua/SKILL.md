@@ -1,6 +1,6 @@
 ---
 name: cua
-description: Operate desktop apps and browsers through screenshots and native mouse and keyboard input with Rusty Robot. Use for isolated background desktops, screenshot-guided navigation and real GUI verification.
+description: Operate desktop apps and browsers through screenshots and native mouse and keyboard input with Rusty Robot. Use for headless or preview sandbox tasks, live desktop work, screenshot-guided navigation and real GUI verification.
 ---
 
 # Computer use with Rusty Robot
@@ -17,28 +17,33 @@ Rust consumer through the host's execution tool.
 
 ## Choose the desktop before observing or acting
 
-Decide before launching apps, capturing screens, changing focus or sending input.
+Honor the user's choice for this task. If an authorized API, CLI or device
+tool meets the request without a GUI, prefer it. For desktop work choose once
+before launching apps, taking screenshots or sending input.
 
-1. **Honor an explicit choice.** “In sandbox” or “don't interrupt me” keeps
-   desktop work in the guest. “Use the open Safari window on my Mac” authorizes
-   that live target for this task. Reuse explicit fallback permission within
-   its scope without asking twice.
-2. **Default to isolation.** When the task allows, use an authorized API, CLI
-   or device tool that leaves the desktop alone. Run independent GUI work in
-   the sandbox automatically. Use its persistent browser to check guest logins.
-   Naming an app or account alone does not authorize live desktop access.
-3. **Ask once if live access is undecided.** If the task needs a live session
-   or native app, or the guest fails after bounded recovery, explain the
-   options and wait for permission before live access. Use the private
-   handoff below for login prompts in the guest.
-   If the user required isolation, report the limitation without proposing a
-   live switch. Without approval, continue independent work and pause only
-   the blocked step.
+| Mode | When to choose it | How to run |
+| --- | --- | --- |
+| Sandbox (headless), default | “Check this site”, “in the background”, “in sandbox” or no preference | Keep the guest hidden. Use `rr-sandbox browser URL` for persistent logins and interaction. Only use `rr-sandbox headless URL frame.png` for a single fresh render. |
+| Sandbox (preview) | “Let me watch”, “show me as you go”, “preview the run” | Use `rr-sandbox preview [URL]` on a Mac with the Linux guest. Continue normal guest automation while the user watches. `rr-sandbox hide` returns to hidden operation. |
+| No sandbox (live desktop) | “Use my live desktop”, “no sandbox”, or a specific open window on the user's computer | Use native Rusty Robot on the authorized host target only. Check focus before input and stop if the user reclaims control. |
 
-On a permitted switch, discard old frames, coordinates and tokens. Verify the
-new target and check the last action's outcome before retrying. If the user
-takes back focus, stop live input and let them keep control. Desktop access
-alone never authorizes sending, publishing or deleting.
+Choose silently when intent is clear. An app name or login alone does not
+authorize touching the live desktop. If necessary, ask one short question
+about the real tradeoff, for example “Do you want to watch in the sandbox
+or use your open Safari tab, which will briefly take focus?” Reuse permission
+already given. Never switch to live access on a guest error or missing login.
+If isolation is required, keep that boundary and explain any limitation.
+
+Check `rr-sandbox status` before guest work. If already in preview, hide it for
+a private background task. If the user hides a preview, keep working without
+reopening it. For sign-in or a human decision, use the private handoff below,
+which replaces preview. After explicit release, restore a requested preview
+if it was still visible at takeover. If the user ruled out interruptions, defer
+the handoff. For an access check alone, report whether sign-in is needed.
+
+After a mode change, discard stale frames, coordinates and tokens. Verify the
+target and the previous action's outcome before retrying. Desktop access alone
+never authorizes sending, publishing or deleting.
 
 ## Sandbox workflow
 

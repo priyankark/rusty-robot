@@ -10,7 +10,10 @@ covered the entered value, stale tokens, exclusive handoff, viewer recall,
 close without release, explicit resume, detach and fresh observation. The AppKit
 test window ran offscreen. The separate macOS guest backend remains untested.
 
-Local checks passed for the nine controller tests, Swift compilation, Rust
+The preview test exercised guest automation while watching, rejection of
+preview input, hiding the viewer and switching to private control.
+
+Local checks passed for the ten controller tests, Swift compilation, Rust
 workspace, minimal and media configurations, Rust 1.88 library checks, Clippy,
 rustfmt, rustdoc, the Node tests excluding live desktop capture, the reference
 audit and benchmark reports. Native host input tests and other operating

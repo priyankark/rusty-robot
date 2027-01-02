@@ -37,6 +37,11 @@ final class Offscreen: Viewer {
             modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
             eventNumber: 1, clickCount: 1, pressure: 1)!
         screen.mouseDown(with: click)
+        if preview {
+            precondition(!screen.accepting && !screen.armed && screen.events.isEmpty)
+            precondition(done.attributedTitle.string == "Hide Preview")
+            return
+        }
         precondition(screen.armed && screen.events.count == 1)
         func key(_ value: String, code: UInt16 = 0, flags: NSEvent.ModifierFlags = []) {
             let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,

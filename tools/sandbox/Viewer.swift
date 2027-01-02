@@ -113,6 +113,7 @@ final class ResumeButton: NSButton {
 
 class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let folder = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+    let preview = CommandLine.arguments.last == "preview"
     let screen = Desktop()
     let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
@@ -128,15 +129,16 @@ class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func configureWindow() {
-        window.title = "Rusty Robot — Private sandbox"
+        window.title = preview ? "Rusty Robot — Sandbox preview" : "Rusty Robot — Private sandbox"
+        screen.accepting = !preview
         window.delegate = self
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         window.isReleasedWhenClosed = false
-        window.acceptsMouseMovedEvents = true
+        window.acceptsMouseMovedEvents = !preview
         window.contentMinSize = NSSize(width: 620, height: 430)
         let barHeight: CGFloat = 76
         let available = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1280, height: 800)
-        let scale = min(1, available.width * 0.9 / 1440, (available.height - barHeight - 62) / 900)
+        let scale = min(preview ? 0.65 : 1, available.width * 0.9 / 1440, (available.height - barHeight - 62) / 900)
         window.setContentSize(NSSize(width: 1440 * scale, height: 900 * scale + barHeight))
         window.center()
         let content = window.contentView!
@@ -145,13 +147,15 @@ class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
         bar.borderWidth = 0
         bar.fillColor = NSColor(srgbRed: 0.07, green: 0.11, blue: 0.17, alpha: 1)
         let pause = NSImageView()
-        pause.image = NSImage(systemSymbolName: "pause.circle.fill", accessibilityDescription: nil)
+        pause.image = NSImage(systemSymbolName: preview ? "eye.fill" : "pause.circle.fill", accessibilityDescription: nil)
         pause.symbolConfiguration = .init(pointSize: 28, weight: .medium)
         pause.contentTintColor = NSColor(srgbRed: 1, green: 0.77, blue: 0.33, alpha: 1)
-        let heading = NSTextField(labelWithString: "Automation paused")
+        let heading = NSTextField(labelWithString: preview ? "Sandbox preview" : "Automation paused")
         heading.font = .systemFont(ofSize: 17, weight: .semibold)
         heading.textColor = .white
-        let note = NSTextField(labelWithString: "Click inside to type. Close to stay paused.")
+        let note = NSTextField(labelWithString: preview
+            ? "View only. Automation continues when hidden."
+            : "Click inside to type. Close to stay paused.")
         note.font = .systemFont(ofSize: 13)
         note.textColor = NSColor(white: 0.84, alpha: 1)
         let labels = NSStackView(views: [heading, note])
@@ -162,11 +166,13 @@ class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
         done.target = self
         done.action = #selector(resume)
         done.isBordered = false
-        done.attributedTitle = NSAttributedString(string: "▶  Done & Resume", attributes: [
+        let title = preview ? "Hide Preview" : "Done & Resume"
+        let label = preview ? title : "▶  " + title
+        done.attributedTitle = NSAttributedString(string: label, attributes: [
             .font: NSFont.systemFont(ofSize: 17, weight: .bold), .foregroundColor: bar.fillColor
         ])
-        done.setAccessibilityLabel("Done & Resume")
-        done.toolTip = "Close the viewer and return control to Rusty Robot"
+        done.setAccessibilityLabel(title)
+        done.toolTip = preview ? "Keep working in the background" : "Close the viewer and return control to Rusty Robot"
         for view in [bar, screen, pause, labels, done] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
@@ -194,7 +200,7 @@ class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         configureWindow()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: preview ? 0.2 : 0.08, repeats: true) { [weak self] _ in
             self?.tick()
         }
         tick()
@@ -202,8 +208,10 @@ class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func bringForward() {
         window.deminiaturize(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        if !preview {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+        }
         window.orderFrontRegardless()
     }
 
@@ -211,6 +219,7 @@ class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) { NSApp.terminate(nil) }
 
     @objc func resume() {
+        if preview { NSApp.terminate(nil); return }
         finishing = true
         screen.accepting = false
         done.isEnabled = false
@@ -267,15 +276,15 @@ struct Main {
     static func main() {
         signal(SIGPIPE, SIG_IGN)
         let app = NSApplication.shared
-        app.setActivationPolicy(.regular)
+        let viewer = Viewer()
+        app.setActivationPolicy(viewer.preview ? .accessory : .regular)
         let menu = NSMenu()
         let item = menu.addItem(withTitle: "Rusty Robot", action: nil, keyEquivalent: "")
         let actions = NSMenu()
-        actions.addItem(withTitle: "Close and keep paused", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        actions.addItem(withTitle: "Quit and keep paused", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        actions.addItem(withTitle: viewer.preview ? "Hide Preview" : "Close and keep paused", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        actions.addItem(withTitle: viewer.preview ? "Quit Preview" : "Quit and keep paused", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.submenu = actions
         app.mainMenu = menu
-        let viewer = Viewer()
         app.delegate = viewer
         withExtendedLifetime(viewer) { app.run() }
     }
