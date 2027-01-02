@@ -73,7 +73,6 @@ fn viewer() -> Result<()> {
     if !cfg!(target_os = "linux") {
         return Err("The viewer needs the private Linux display".into());
     }
-    Robot.set_mouse_delay(0)?;
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
     let mut previous = Vec::new();

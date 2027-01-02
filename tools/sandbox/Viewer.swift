@@ -230,11 +230,16 @@ class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
             NSApp.terminate(nil)
             return
         }
-        guard let data = try? JSONSerialization.data(withJSONObject: screen.events) else {
+        // Let the guest acknowledge a click before forwarding queued typing.
+        // Otherwise a selection shortcut can race the field's mouse-up handler.
+        let count = screen.events.firstIndex { $0["op"] as? String == "click" }
+            .map { $0 + 1 } ?? screen.events.count
+        let batch = Array(screen.events.prefix(count))
+        guard let data = try? JSONSerialization.data(withJSONObject: batch) else {
             NSApp.terminate(nil)
             return
         }
-        screen.events.removeAll()
+        screen.events.removeFirst(count)
         outstanding = Date()
         DispatchQueue.global(qos: .userInitiated).async {
             do {
