@@ -41,8 +41,9 @@ background. If the user ruled out interruptions, defer the handoff.
 **Before opening the viewer**, send a short message in the user's language.
 Name the verified service and the step that needs them. Give only the relevant
 steps, including which device or tab to use and what success looks like. Use
-labels you verified. For a decision, explain what it would allow and let the
-user choose. Never ask for passwords, QR codes or verification codes in chat.
+labels you verified. If the guest shows a consent screen, explain what it
+would allow and let the user choose there. Never ask for passwords, QR codes
+or verification codes in chat.
 
 Adapt one of these examples to the actual prompt.
 
@@ -104,6 +105,10 @@ time. A token expires after 120 seconds or the next observation, action or guest
 command. Window checks cannot detect every change inside a page. If an operation
 times out or loses focus, inspect the result before deciding whether to retry.
 Never replay a consequential action on an ambiguous result.
+
+Guest typing stops between characters after 45 seconds. Split long text into
+shorter chunks and verify each with a fresh observation. If typing stops early,
+check the field before entering only the missing text.
 
 Use `rr-sandbox stop` after a task if you started the guest and no other work
 needs it. The guest disk persists. Keep screenshots and tokens private.

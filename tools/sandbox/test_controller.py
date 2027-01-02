@@ -6,7 +6,7 @@ import runpy
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 module = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/rr-sandbox"))
 Sandbox = module["Sandbox"]
@@ -118,6 +118,20 @@ class Controller(unittest.TestCase):
             self.guest.open_viewer(running, None)
             up.assert_called_once_with(running)
             desktop.assert_called_once_with("run", "xprop", "-root", "_NET_ACTIVE_WINDOW")
+            launch.assert_called_once()
+            self.assertEqual(self.guest.viewer_state(), "paused")
+
+    def test_paused_reopen_without_a_window_stays_private(self):
+        self.guest.handoff.mkdir()
+        (self.guest.handoff / "paused").touch()
+        with patch.object(self.guest, "up"), patch.object(self.guest, "build_viewer"), \
+                patch.object(self.guest, "desktop", return_value=b"window id # 0x0") as desktop, \
+                patch.object(self.guest, "launch_viewer") as launch, patch("builtins.print"):
+            self.guest.open_viewer(running, None)
+            self.assertEqual(desktop.call_args_list, [
+                call("run", "xprop", "-root", "_NET_ACTIVE_WINDOW"),
+                call("browser", "about:blank"),
+            ])
             launch.assert_called_once()
             self.assertEqual(self.guest.viewer_state(), "paused")
 
