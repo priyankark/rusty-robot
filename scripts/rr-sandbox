@@ -222,9 +222,10 @@ class Sandbox:
             return
         binary = self.build_viewer()
         self.state.unlink(missing_ok=True)
-        if not vm or vm["status"] != "Running" or state == "detached":
-            self.up(vm)
-        if not url and state == "detached":
+        # A paused handoff can outlive the VM's X server. Repair the private
+        # display without releasing the privacy marker or navigating elsewhere.
+        self.up(vm)
+        if not url:
             active = self.desktop("run", "xprop", "-root", "_NET_ACTIVE_WINDOW")
             if b"window id # 0x" not in active or active.strip().endswith(b" 0x0"):
                 url = "about:blank"

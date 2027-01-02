@@ -109,6 +109,18 @@ class Controller(unittest.TestCase):
             self.guest.open_viewer(None, None)
         up.assert_not_called()
 
+    def test_paused_reopen_repairs_guest_without_releasing_ownership(self):
+        self.guest.handoff.mkdir()
+        (self.guest.handoff / "paused").touch()
+        with patch.object(self.guest, "up") as up, patch.object(self.guest, "build_viewer"), \
+                patch.object(self.guest, "desktop", return_value=b"window id # 0x5") as desktop, \
+                patch.object(self.guest, "launch_viewer") as launch, patch("builtins.print"):
+            self.guest.open_viewer(running, None)
+            up.assert_called_once_with(running)
+            desktop.assert_called_once_with("run", "xprop", "-root", "_NET_ACTIVE_WINDOW")
+            launch.assert_called_once()
+            self.assertEqual(self.guest.viewer_state(), "paused")
+
     def test_no_guest_no_action(self):
         with patch.object(self.guest, "desktop") as desktop:
             for state in (None, {"status": "Stopped"}, {"status": "Broken"}):

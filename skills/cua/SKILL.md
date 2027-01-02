@@ -34,12 +34,17 @@ or use your open Safari tab, which will briefly take focus?” Reuse permission
 already given. Never switch to live access on a guest error or missing login.
 If isolation is required, keep that boundary and explain any limitation.
 
-Check `rr-sandbox status` before guest work. If already in preview, hide it for
-a private background task. If the user hides a preview, keep working without
-reopening it. For sign-in or a human decision, use the private handoff below,
-which replaces preview. After explicit release, restore a requested preview
-if it was still visible at takeover. If the user ruled out interruptions, defer
-the handoff. For an access check alone, report whether sign-in is needed.
+Check `rr-sandbox status` before guest work. For login checks, use the
+persistent `browser` session. A fresh `headless` render cannot check it.
+If the launcher or platform is unavailable, explain the missing requirement.
+Offer setup or an authorized alternative within the user's constraints.
+Before live input, announce the target and how to interrupt by taking back
+focus. Tell the user when you release control.
+
+Use chat for decisions such as permission to send. Reserve private handoff
+for actions the user must perform inside the guest. Hide preview for private
+background tasks and when finished with a preview you started. If the user
+hides it, leave it hidden.
 
 After a mode change, discard stale frames, coordinates and tokens. Verify the
 target and the previous action's outcome before retrying. Desktop access alone
@@ -81,10 +86,15 @@ Adapt one of these examples to the actual prompt.
   When your chats appear, click **Done & Resume** at the top right of the
   viewer.”
 
-On a Mac with the Linux guest, run `rr-sandbox open --wait` once to bring
-the current guest window forward. For a fresh sign-in request, an optional
-trusted HTTPS URL opens in the persistent guest browser. Remind the user to
-hide any visible secrets before handing back control.
+On macOS with the Linux guest, check `rr-sandbox status` immediately before
+handoff and remember whether the user was watching a preview. Mention that
+the Mac clipboard is separate when the user needs to type. Ask them to hide
+visible secrets before releasing control.
+
+Bring the guest forward once with `rr-sandbox open --wait` in a background
+command so chat stays responsive. If background execution is unavailable,
+use `rr-sandbox open` and wait for the user. An optional trusted HTTPS URL
+can start a fresh sign-in request in the persistent browser.
 
 - Keep automation inside the guest. Never drive the viewer through host input.
   Keep sensitive values out of commands, logs and shared images.
@@ -98,7 +108,8 @@ hide any visible secrets before handing back control.
   the pause. `rr-sandbox detach` is an explicit user release.
 - Once `detached`, discard stale tokens and verify only what the task requires
   with a fresh observation. Release alone does not prove sign-in succeeded or
-  authorize further consequential actions.
+  authorize further consequential actions. Restore preview only if requested
+  and still visible just before handoff, unless the user has since opted out.
 
 ## Establish the target on the chosen desktop
 

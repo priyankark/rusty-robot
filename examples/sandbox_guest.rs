@@ -5,6 +5,7 @@ use std::{
     env,
     io::{self, BufRead, Read, Write},
     process::Command,
+    time::{Duration, Instant},
 };
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -163,6 +164,7 @@ fn viewer(read_only: bool) -> Result<()> {
 }
 
 fn main() -> Result<()> {
+    let started = Instant::now();
     let boot = boot_id()?;
     if Robot.get_accessibility_permission()? == Some(false)
         || Robot.get_screen_capture_permission()? == Some(false)
@@ -223,6 +225,11 @@ fn main() -> Result<()> {
             }
             for ch in text.chars() {
                 w.require_unchanged()?;
+                // End long typing inside the guest before the host's 60 s
+                // transport timeout. Never interrupt an individual key tap.
+                if started.elapsed() >= Duration::from_secs(45) {
+                    return Err("Typing timed out. Inspect partial input before retrying.".into());
+                }
                 Robot.unicode_tap(ch)?;
             }
         }

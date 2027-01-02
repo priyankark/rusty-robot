@@ -24,12 +24,17 @@ or use your open Safari tab, which will briefly take focus?” Reuse permission
 already given. Never switch to live access on a guest error or missing login.
 If isolation is required, keep that boundary and explain any limitation.
 
-Check `rr-sandbox status` before guest work. If already in preview, hide it for
-a private background task. If the user hides a preview, keep working without
-reopening it. For sign-in or a human decision, use the private handoff below,
-which replaces preview. After explicit release, restore a requested preview
-if it was still visible at takeover. If the user ruled out interruptions, defer
-the handoff. For an access check alone, report whether sign-in is needed.
+Check `rr-sandbox status` before guest work. For login checks, use the
+persistent `browser` session. A fresh `headless` render cannot check it.
+If the launcher or platform is unavailable, explain the missing requirement.
+Offer setup or an authorized alternative within the user's constraints.
+Before live input, announce the target and how to interrupt by taking back
+focus. Tell the user when you release control.
+
+Use chat for decisions such as permission to send. Reserve private handoff
+for actions the user must perform inside the guest. Hide preview for private
+background tasks and when finished with a preview you started. If the user
+hides it, leave it hidden.
 
 After a mode change, discard stale frames, coordinates and tokens. Verify the
 target and the previous action's outcome before retrying. Desktop access alone

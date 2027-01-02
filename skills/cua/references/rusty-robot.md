@@ -5,12 +5,11 @@ and add this dependency to a Cargo binary project:
 
 ```toml
 [dependencies]
-rusty-robot-desktop = { git = "https://github.com/priyankark/rusty-robot", rev = "0722577c693b99934d627f49cc62e9e7d3fa99dc", features = ["media"] }
+rusty-robot-desktop = { git = "https://github.com/priyankark/rusty-robot", tag = "v0.1.5", features = ["media"] }
 ```
 
-This commit includes the automation helpers added after the published 0.1.3 API.
-Pin the revision actually used; do not assume 0.1.3 has these helpers. No Node.js,
-Playwright, CDP, or model-provider SDK is needed. The host only needs to execute
+This tag includes `TargetWindow::require_unchanged`. The Rust backend needs
+no Node.js, Playwright, CDP or model-provider SDK. The host only needs to execute
 Rust and show the model the captured PNG/JPEG. Do not silently substitute a
 different input backend or injected browser events for native desktop actions.
 
@@ -81,7 +80,7 @@ chosen point lies inside the image before converting it with `Bitmap`.
 
 | Task | Rust API and contract |
 | --- | --- |
-| Identify/check a window | `Robot.windows()`, then `TargetWindow::refresh()` and `require_active()` |
+| Identify/check a window | `Robot.windows()`, then `TargetWindow::require_unchanged()` before acting on a prior observation |
 | Switch focus | `target.activate()`, then poll `target.refresh()?.active`; macOS activates the owner app |
 | Click | `Robot.move_mouse(x, y)?`, then `Robot.mouse_click(Some("left"), false)?` |
 | Shortcut | `Robot.key_tap("l", &["command"])?` on macOS; use `"control"` on Windows/Linux |

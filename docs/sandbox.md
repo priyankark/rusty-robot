@@ -84,7 +84,8 @@ retain history, cookies and signed-in accounts.
 acknowledged. Hide any sensitive fields before resuming. The user can also run
 `rr-sandbox detach` to release control without shutting down the guest. Closing
 with the red button, quitting or losing the viewer keeps automation paused.
-Run `rr-sandbox open` without a URL to reopen or raise the existing viewer.
+Run `rr-sandbox open` without a URL to repair the guest display and reopen
+or raise the viewer. After an unexpected shutdown, the original tab may be gone.
 The viewer never repeatedly takes back focus if you switch apps.
 
 While status reports `attached` or `paused`, the launcher blocks capture, input,
@@ -112,7 +113,8 @@ guest sudo. Use trusted workloads. The launcher serializes its own commands,
 but cannot exclude applications or independent SSH clients in the guest.
 A changed boot, active window, title, geometry or display invalidates input.
 An unchanged title cannot prove which tab or field is focused. A long type
-operation may partially complete if focus changes.
+operation may partially complete if focus changes. Automated typing stops
+between characters after 45 seconds. Check the field before retrying.
 
 Use `rr-sandbox run PROGRAM [ARG ...]` to run an existing trusted consumer in
 the VM with the same display. To supply a file, pipe its contents explicitly.

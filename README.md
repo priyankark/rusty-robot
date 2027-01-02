@@ -19,7 +19,7 @@ Windows pass native desktop CI. Multi-monitor coverage differs by OS; see the da
 [Rust recipes](skills/rusty-robot/references/rust-api.md) ·
 [Node.js](packages/node/README.md) ·
 [Benchmarks](benchmark.md) ·
-[Agent skill](skills/rusty-robot/SKILL.md) · [Contributing](CONTRIBUTING.md)
+[Agent skills](#for-agents) · [Contributing](CONTRIBUTING.md)
 
 ## Start here
 
@@ -127,15 +127,24 @@ See [the agent skill](skills/rusty-robot/SKILL.md) for integration and bounded s
 
 ## For agents
 
-Use the [Rusty Robot skill](skills/rusty-robot/SKILL.md) for integration or background work and the [CUA skill](skills/cua/SKILL.md) for screenshot-guided operation. Install the integration skill with
+Choose the [CUA skill](skills/cua/SKILL.md) for screenshot-guided computer use
+or the [Rusty Robot skill](skills/rusty-robot/SKILL.md) for automation and
+Rust or Node integration. Both default to the hidden sandbox, can show a
+read-only preview and support an authorized live desktop.
+
+From a checkout, install either or both with Codex. Skip any folder you
+already maintain locally.
 
 ```sh
-cp -R skills/rusty-robot ~/.codex/skills/rusty-robot
+mkdir -p ~/.codex/skills
+test -e ~/.codex/skills/cua || cp -R skills/cua ~/.codex/skills/
+test -e ~/.codex/skills/rusty-robot || cp -R skills/rusty-robot ~/.codex/skills/
 ```
 
-Read [SKILL.md](skills/rusty-robot/SKILL.md), then use `$rusty-robot` to integrate
-native automation or migrate a RobotJS call site. The skill includes tested API
-recipes and a guide for Node/TypeScript consumers.
+Invoke `$cua` or `$rusty-robot`. Other agents can load the corresponding
+`SKILL.md` with its references. They need a command runner and a way to inspect
+screenshots. Follow the [sandbox setup](docs/sandbox.md) separately to install
+the launcher and its dependencies.
 
 ## Development
 

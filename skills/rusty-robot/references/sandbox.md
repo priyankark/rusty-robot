@@ -54,10 +54,15 @@ Adapt one of these examples to the actual prompt.
   When your chats appear, click **Done & Resume** at the top right of the
   viewer.”
 
-On a Mac with the Linux guest, run `rr-sandbox open --wait` once to bring
-the current guest window forward. For a fresh sign-in request, an optional
-trusted HTTPS URL opens in the persistent guest browser. Remind the user to
-hide any visible secrets before handing back control.
+On macOS with the Linux guest, check `rr-sandbox status` immediately before
+handoff and remember whether the user was watching a preview. Mention that
+the Mac clipboard is separate when the user needs to type. Ask them to hide
+visible secrets before releasing control.
+
+Bring the guest forward once with `rr-sandbox open --wait` in a background
+command so chat stays responsive. If background execution is unavailable,
+use `rr-sandbox open` and wait for the user. An optional trusted HTTPS URL
+can start a fresh sign-in request in the persistent browser.
 
 - Keep automation inside the guest. Never drive the viewer through host input.
   Keep sensitive values out of commands, logs and shared images.
@@ -71,7 +76,8 @@ hide any visible secrets before handing back control.
   the pause. `rr-sandbox detach` is an explicit user release.
 - Once `detached`, discard stale tokens and verify only what the task requires
   with a fresh observation. Release alone does not prove sign-in succeeded or
-  authorize further consequential actions.
+  authorize further consequential actions. Restore preview only if requested
+  and still visible just before handoff, unless the user has since opted out.
 
 ## Observe, act, verify
 
