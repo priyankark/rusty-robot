@@ -38,6 +38,8 @@ jobs:
           swiftc -typecheck -parse-as-library -D OFFSCREEN_TEST tools/sandbox/Viewer.swift tools/sandbox/ViewerSmoke.swift
       - name: Verify focus across two owned apps on the hosted Mac
         if: runner.os == 'macOS'
+        env:
+          RUSTY_ROBOT_OWNED_MAC: '1'
         run: cargo test --locked --test macos_focus -- --ignored
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings

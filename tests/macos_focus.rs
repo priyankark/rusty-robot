@@ -1,5 +1,5 @@
 //! Only run in a dedicated Mac session. The Rust process has no AppKit run
-//! loop. Launch Services switches apps, independent of the API under test.
+//! loop. Exercise both Launch Services switches and library activation.
 #![cfg(target_os = "macos")]
 use rusty_robot::{Robot, TargetWindow};
 use std::{
@@ -43,6 +43,10 @@ impl Fixture {
                 .unwrap()
                 .success()
         );
+        self.wait_for_focus()
+    }
+
+    fn wait_for_focus(&self) -> TargetWindow {
         let end = Instant::now() + Duration::from_secs(15);
         loop {
             let state = fs::read_to_string(self.0.with_extension("")).unwrap_or_default();
@@ -76,6 +80,11 @@ impl Fixture {
 #[test]
 #[ignore = "opens two owned AppKit processes and changes foreground focus"]
 fn focus_follows_process_switches_without_a_run_loop() {
+    assert_eq!(
+        std::env::var("RUSTY_ROBOT_OWNED_MAC").as_deref(),
+        Ok("1"),
+        "Use only a dedicated interactive Mac test session"
+    );
     // Removing this temporary directory tells the two fixtures to quit.
     let dir = tempfile::tempdir().unwrap();
     assert!(
@@ -101,4 +110,12 @@ fn focus_follows_process_switches_without_a_run_loop() {
     a.require_active().unwrap();
     assert!(b.require_active().is_err());
     assert!(b.require_unchanged().is_err());
+
+    // No open command here. The library itself must bring Second back.
+    b.activate().unwrap();
+    let activated = second.wait_for_focus();
+    assert_eq!(activated.process_id, b.process_id);
+    b.require_active().unwrap();
+    assert!(a.require_active().is_err());
+    assert!(a.require_unchanged().is_err());
 }
