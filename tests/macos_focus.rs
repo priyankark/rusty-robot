@@ -1,45 +1,73 @@
-//! Run only in a dedicated interactive Mac session. No screen capture or input.
-//! The Rust process deliberately has no AppKit run loop.
+//! Only run in a dedicated Mac session. The Rust process has no AppKit run
+//! loop. Launch Services switches apps, independent of the API under test.
 #![cfg(target_os = "macos")]
 use rusty_robot::{Robot, TargetWindow};
 use std::{
-    path::Path,
-    process::{Child, Command, Stdio},
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
     time::{Duration, Instant},
 };
 
-struct Fixture(Child);
-
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+struct Fixture(PathBuf);
 
 impl Fixture {
-    fn start(binary: &Path) -> Self {
-        Self(
-            Command::new(binary)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .spawn()
-                .unwrap(),
+    fn create(root: &Path, name: &str) -> Self {
+        let bundle = root.join(format!("{name}.app"));
+        let contents = bundle.join("Contents");
+        fs::create_dir_all(contents.join("MacOS")).unwrap();
+        fs::copy(root.join("fixture"), contents.join("MacOS/fixture")).unwrap();
+        fs::write(
+            contents.join("Info.plist"),
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>{name}</string>
+<key>CFBundleExecutable</key><string>fixture</string>
+<key>CFBundleIdentifier</key><string>dev.rusty-robot.test.{name}.{}</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+</dict></plist>"#,
+                std::process::id()
+            ),
         )
+        .unwrap();
+        Self(bundle)
     }
 
-    fn focused(&self) -> TargetWindow {
-        let end = Instant::now() + Duration::from_secs(12);
+    fn focus(&self) -> TargetWindow {
+        assert!(
+            Command::new("/usr/bin/open")
+                .arg(&self.0)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let end = Instant::now() + Duration::from_secs(15);
         loop {
-            if let Some(window) = Robot
+            let state = fs::read_to_string(self.0.with_extension("")).unwrap_or_default();
+            let pid = state
+                .split_whitespace()
+                .next()
+                .and_then(|s| s.parse::<u32>().ok());
+            let owned: Vec<_> = Robot
                 .windows()
                 .unwrap()
                 .into_iter()
-                .find(|w| w.process_id == self.0.id() && w.active)
+                .filter(|w| Some(w.process_id) == pid)
+                .collect();
+            if state.ends_with(" true")
+                && let Some(window) = owned.iter().find(|w| w.active)
             {
-                return window;
+                return window.clone();
             }
-            assert!(Instant::now() < end, "Fixture did not receive focus");
+            assert!(
+                Instant::now() < end,
+                "Focus timeout for {:?}, fixture PID and key status {state:?}, visible windows {}, active {}",
+                self.0.file_name(),
+                owned.len(),
+                owned.iter().any(|w| w.active)
+            );
             std::thread::sleep(Duration::from_millis(75));
         }
     }
@@ -48,28 +76,29 @@ impl Fixture {
 #[test]
 #[ignore = "opens two owned AppKit processes and changes foreground focus"]
 fn focus_follows_process_switches_without_a_run_loop() {
+    // Removing this temporary directory tells the two fixtures to quit.
     let dir = tempfile::tempdir().unwrap();
-    let binary = dir.path().join("focus-fixture");
     assert!(
         Command::new("swiftc")
-            .args(["tests/gui/native-macos.swift", "-o"])
-            .arg(&binary)
+            .args(["tests/gui/focus-macos.swift", "-o"])
+            .arg(dir.path().join("fixture"))
             .status()
             .unwrap()
             .success()
     );
-    let first = Fixture::start(&binary);
-    let a = first.focused();
+    let first = Fixture::create(dir.path(), "First");
+    let second = Fixture::create(dir.path(), "Second");
+    let a = first.focus();
     a.require_unchanged().unwrap();
-    let second = Fixture::start(&binary);
-    let b = second.focused();
+    let b = second.focus();
     assert_ne!(a.process_id, b.process_id);
     assert!(!a.refresh().unwrap().active);
     assert!(a.require_active().is_err());
     assert!(a.require_unchanged().is_err());
     b.require_active().unwrap();
-    a.activate().unwrap();
-    first.focused();
+    let again = first.focus();
+    assert_eq!(again.process_id, a.process_id);
     a.require_active().unwrap();
     assert!(b.require_active().is_err());
+    assert!(b.require_unchanged().is_err());
 }
