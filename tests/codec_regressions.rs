@@ -298,3 +298,16 @@ fn oversized_grayscale_is_rejected_from_header_before_decoding() {
         assert!(matches!(result, Err(message) if message.contains("pixel budget")));
     }
 }
+
+#[cfg(feature = "media")]
+#[test]
+fn rgba16_must_fit_the_byte_budget_even_at_the_pixel_limit() {
+    let mut bytes = png_bytes(6, &[&[0; 16], &[0; 16]], None, None);
+    bytes[16..20].copy_from_slice(&8192u32.to_be_bytes());
+    bytes[20..24].copy_from_slice(&8192u32.to_be_bytes());
+    bytes[24] = 16;
+    let crc = crc32fast::hash(&bytes[12..29]);
+    bytes[29..33].copy_from_slice(&crc.to_be_bytes());
+    let result = rusty_robot::media::resize_encoded(&bytes, 16, None, Default::default());
+    assert!(matches!(result, Err(message) if message.contains("256 MiB allocation budget")));
+}

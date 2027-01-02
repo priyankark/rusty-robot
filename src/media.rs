@@ -309,11 +309,17 @@ pub fn resize_encoded(
     limits.max_image_width = Some(16384);
     limits.max_image_height = Some(16384);
     limits.max_alloc = Some(MAX_PIXELS * 4);
-    reader.limits(limits);
+    reader.limits(limits.clone());
     use image::ImageDecoder;
-    let decoder = reader.into_decoder().map_err(|e| e.to_string())?;
+    let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
     let source = decoder.dimensions();
     dimensions(source.0, source.1)?;
+    // Match ImageReader::decode's reservation before decoding into an owned
+    // buffer. A 16-bit image can exceed the byte budget even at 64 Mi pixels.
+    limits
+        .reserve(decoder.total_bytes())
+        .map_err(|_| "Decoded image exceeds the 256 MiB allocation budget")?;
+    decoder.set_limits(limits).map_err(|e| e.to_string())?;
     let decoded = image::DynamicImage::from_decoder(decoder)
         .map_err(|e| e.to_string())?
         .into_rgb8();
