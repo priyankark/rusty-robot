@@ -132,8 +132,17 @@ or the [Rusty Robot skill](skills/rusty-robot/SKILL.md) for automation and
 Rust or Node integration. Both default to the hidden sandbox, can show a
 read-only preview and support an authorized live desktop.
 
-From a checkout, install either or both with Codex. Skip any folder you
-already maintain locally.
+Install [CUA](https://skills.sh/priyankark/rusty-robot/cua) or
+[Rusty Robot](https://skills.sh/priyankark/rusty-robot/rusty-robot) from
+skills.sh. Run the command for the skill you want in your project.
+
+```sh
+npx skills add priyankark/rusty-robot --skill cua
+npx skills add priyankark/rusty-robot --skill rusty-robot
+```
+
+For a manual Codex install from a checkout, copy either or both directories.
+Skip any folder you already maintain locally.
 
 ```sh
 mkdir -p ~/.codex/skills
