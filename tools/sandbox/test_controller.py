@@ -135,6 +135,38 @@ class Controller(unittest.TestCase):
             launch.assert_called_once()
             self.assertEqual(self.guest.viewer_state(), "paused")
 
+    def test_status_during_provisioning_does_not_query_or_unlock_guest(self):
+        folder = self.guest.state.parent
+        with (folder / (self.guest.name + ".lock")).open("a") as lock, \
+                patch.dict(module["main"].__globals__, HOME=folder), \
+                patch("sys.argv", ["rr-sandbox", "status"]), patch("os.umask"), \
+                patch.object(Sandbox, "info") as info, patch("builtins.print") as output:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            module["main"]()
+            self.assertEqual(json.loads(output.call_args.args[0])["viewer"], "busy")
+            info.assert_not_called()
+
+    def test_unconfirmed_detach_clears_request(self):
+        self.guest.handoff.mkdir()
+        with (self.guest.handoff / "owner").open("a") as owner, \
+                patch("time.monotonic", side_effect=[0, 21]), patch.object(self.guest, "info") as info:
+            fcntl.flock(owner, fcntl.LOCK_EX)
+            with self.assertRaisesRegex(RuntimeError, "Release not confirmed"):
+                self.guest.dispatch(parse(["detach"]))
+            self.assertFalse((self.guest.handoff / "detach").exists())
+            info.assert_not_called()
+
+    def test_stopped_guest_and_failed_program(self):
+        with patch.object(self.guest, "info", return_value={"status": "Stopped"}), \
+                patch.object(self.guest, "lima") as lima:
+            self.guest.dispatch(parse(["stop"]))
+            lima.assert_not_called()
+        failure = subprocess.CalledProcessError(17, ["limactl"])
+        with patch.object(self.guest, "info", return_value=running), \
+                patch.object(self.guest, "desktop", side_effect=failure), self.assertRaises(SystemExit) as exit:
+            self.guest.dispatch(parse(["run", "false"]))
+        self.assertEqual(exit.exception.code, 17)
+
     def test_no_guest_no_action(self):
         with patch.object(self.guest, "desktop") as desktop:
             for state in (None, {"status": "Stopped"}, {"status": "Broken"}):

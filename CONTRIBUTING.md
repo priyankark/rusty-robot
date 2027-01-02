@@ -7,14 +7,21 @@ include screenshots of private desktops, credentials, or unrelated applications.
 Use Rust 1.88+ and run:
 
 ```sh
-cargo fmt --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo clippy --all-targets --no-default-features -- -D warnings
-cargo test --all-features --locked
+cargo fmt --all --check
+cargo clippy --workspace --locked --all-targets --all-features -- -D warnings
+cargo clippy --workspace --locked --all-targets --no-default-features -- -D warnings
+cargo test --workspace --all-features --locked
 cargo test --no-default-features --locked
-RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --locked --no-deps
+node scripts/build-node.cjs
+node --test crates/rusty-robot-node/tests/media.cjs packages/node/platform.test.cjs packages/node/capture-client.test.cjs
+node --test tests/gui/verification/protocol.test.cjs tests/gui/verification/clipboard.test.cjs
+python3 scripts/check-install-docs.py
 python3 scripts/check-benchmarks.py
 ```
+
+On macOS or Linux, run `python3 tools/sandbox/test_controller.py` for the
+sandbox controller. See [the test guide](docs/testing.md) for VM checks.
 
 Add a regression that observes the failure when changing behavior. Keep bitmap
 and codec tests independent of desktop access. Native changes need an owned GUI

@@ -99,6 +99,9 @@ impl<B: InputBackend> InputSession<B> {
             return Err(err("Drag cancelled"));
         }
         self.backend.move_pointer(start, None)?;
+        if cancelled() {
+            return Err(err("Drag cancelled"));
+        }
         let mut guard = self.hold(HeldInput::Button(button))?;
         let movement = (|| {
             for p in path {
@@ -217,6 +220,14 @@ mod tests {
             press_fail: false,
         })
         .unwrap();
+        assert!(
+            s.drag_path(MouseButton::Left, Point::default(), [], || !events
+                .borrow()
+                .is_empty())
+                .is_err()
+        );
+        assert_eq!(*events.borrow(), ["move"]);
+        events.borrow_mut().clear();
         let mut checks = 0;
         let e = s
             .drag_path(

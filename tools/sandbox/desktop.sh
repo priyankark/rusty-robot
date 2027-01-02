@@ -12,9 +12,10 @@ case "$(uname -s)" in
         case "$op" in
             browser)
                 # Each new invocation hands its URL to the existing profile, if open.
-                exec systemd-run --user --collect --quiet --setenv=DISPLAY --setenv=XAUTHORITY \
+                exec systemd-run --user --collect --quiet --expand-environment=no --setenv=DISPLAY --setenv=XAUTHORITY \
                     chromium --no-first-run --no-default-browser-check --disable-sync \
                     --user-data-dir="$HOME/.rr-chromium" --start-maximized "$1" ;;
+            run) exec timeout --kill-after=5s 275s "$@" ;;
             viewer|preview) exec "$HOME/.rr-guest" "$op" ;;
             headless)
                 profile=$(mktemp -d)

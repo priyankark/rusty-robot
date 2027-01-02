@@ -4,10 +4,16 @@ Native Rust desktop input, screen capture, resize, BLAKE3 frame fingerprints, an
 JPEG/PNG processing. Installation includes all supported Node-API binaries: no
 Rust toolchain, Git checkout, install scripts, or runtime downloads are required.
 
-Install the verified release archive (also available before the npm mirror):
+Choose one installation method. For the npm release, run
 
 ```sh
-npm install https://github.com/priyankark/rusty-robot/releases/download/v0.1.2/priyankark-rusty-robot-0.1.2.tgz
+npm install @priyankark/rusty-robot@0.1.4
+```
+
+For the [GitHub v0.1.5 release](https://github.com/priyankark/rusty-robot/releases/tag/v0.1.5), install its archive directly.
+
+```sh
+npm install https://github.com/priyankark/rusty-robot/releases/download/v0.1.5/priyankark-rusty-robot-0.1.5.tgz
 ```
 
 Save this as `capture.cjs`, then run `node capture.cjs`:
@@ -39,7 +45,7 @@ synchronous; preserve ordering and release held keys/buttons during cancellation
 
 See the [source, API and benchmarks](https://github.com/priyankark/rusty-robot).
 
-## macOS capture isolation (unreleased)
+## macOS capture isolation since 0.1.4
 
 On macOS 27 and newer, the package automatically runs capture and resize in a
 private worker with its own byte-identical copy of the host's Node executable.

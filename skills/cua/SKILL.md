@@ -62,12 +62,16 @@ one action like `rr-sandbox click TOKEN X Y` in original PNG pixels,
 Verify the result with another observation using a new filename. Target checks
 cover window identity and geometry, not the focused field. The guest has its own
 profile and network access. Use `rr-sandbox stop` when finished with a guest you
-started. See `docs/sandbox.md` in the checkout for setup. The launcher never
+started. See the [setup guide](https://github.com/priyankark/rusty-robot/blob/main/docs/sandbox.md)
+for macOS and Linux hosts. The launcher never
 falls back to host input or capture. Never copy host sessions into the guest.
 
 Guest typing stops between characters after 45 seconds. Split long text into
 shorter chunks and verify each with a fresh observation. If typing stops early,
 check the field before entering only the missing text.
+
+If `status` reports `busy`, wait for the current command to finish and
+check again before acting. A busy status never releases a handoff.
 
 ## Private handoff
 

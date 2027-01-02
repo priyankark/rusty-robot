@@ -83,9 +83,14 @@ impl PasteClipboard for SystemClipboard {
         if self.revision() != revision {
             return Err(err("Clipboard changed while snapshotting"));
         }
+        // Only the change count returned by our own clear denotes our
+        // ownership. Never adopt a subsequent writer's count as our lease.
+        let installed: isize = unsafe { msg_send![&self.board, clearContents] };
         unsafe {
-            let _: isize = msg_send![&self.board, clearContents];
             let ok: bool = msg_send![&self.board, setString: &*NSString::from_str(text), forType: &*NSString::from_str("public.utf8-plain-text")];
+            if self.revision() != installed {
+                return Err(err("Clipboard ownership changed during installation"));
+            }
             if !ok {
                 let restore = self.write_items(&items);
                 return Err(err(format!(
@@ -95,7 +100,7 @@ impl PasteClipboard for SystemClipboard {
         }
         Ok(ClipboardLease {
             items,
-            revision: self.revision(),
+            revision: installed,
         })
     }
     fn restore_if_owned(&mut self, lease: ClipboardLease) -> Result<bool> {

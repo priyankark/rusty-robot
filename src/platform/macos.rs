@@ -40,8 +40,10 @@ unsafe extern "C" {
 }
 #[link(name = "ApplicationServices", kind = "framework")]
 unsafe extern "C" {
-    fn AXIsProcessTrusted() -> bool;
-    fn AXIsProcessTrustedWithOptions(options: Ref) -> bool;
+    fn AXIsProcessTrusted() -> u8;
+    fn GetFrontProcess(psn: *mut [u32; 2]) -> i16;
+    fn GetProcessPID(psn: *const [u32; 2], pid: *mut i32) -> i32;
+    fn AXIsProcessTrustedWithOptions(options: Ref) -> u8;
     static kAXTrustedCheckOptionPrompt: Ref;
 }
 #[link(name = "CoreGraphics", kind = "framework")]
@@ -119,7 +121,7 @@ pub(crate) fn accessibility(request: bool) -> Result<Option<bool>> {
     // SAFETY: Static CF objects outlive the synchronous AX call; the dictionary borrows them.
     unsafe {
         if !request {
-            return Ok(Some(AXIsProcessTrusted()));
+            return Ok(Some(AXIsProcessTrusted() != 0));
         }
         let keys = [kAXTrustedCheckOptionPrompt];
         let values = [kCFBooleanTrue];
@@ -131,7 +133,7 @@ pub(crate) fn accessibility(request: bool) -> Result<Option<bool>> {
             ptr::null_mut(),
             ptr::null_mut(),
         ))?;
-        Ok(Some(AXIsProcessTrustedWithOptions(options.0)))
+        Ok(Some(AXIsProcessTrustedWithOptions(options.0) != 0))
     }
 }
 pub(crate) fn screen_permission(request: bool) -> Result<Option<bool>> {
@@ -634,29 +636,36 @@ fn render_srgb(image: Ref, width: usize, height: usize) -> Result<Bitmap> {
     capture_image::render(image, width, height)
 }
 
+// The caller may be a CLI or worker with no AppKit event loop. Query the
+// process manager synchronously instead of caching NSWorkspace state. These
+// legacy APIs are still exported by ApplicationServices on supported macOS.
+// If either query fails, no window can pass a focus guard.
+fn foreground_pid() -> Option<u32> {
+    let mut serial = [0_u32; 2];
+    let mut pid = 0_i32;
+    // SAFETY: ProcessSerialNumber is two UInt32 fields. Both output buffers
+    // are valid for these synchronous calls; no native reference escapes.
+    unsafe {
+        if GetFrontProcess(&mut serial) != 0 || GetProcessPID(&serial, &mut pid) != 0 || pid <= 0 {
+            return None;
+        }
+    }
+    Some(pid as u32)
+}
+
 pub(crate) fn windows() -> Result<Vec<crate::TargetWindow>> {
-    use objc2::{
-        msg_send,
-        rc::Retained,
-        runtime::{AnyClass, AnyObject},
-    };
+    use objc2::{msg_send, rc::Retained, runtime::AnyObject};
     use objc2_foundation::{NSArray, NSString};
     #[link(name = "CoreGraphics", kind = "framework")]
     unsafe extern "C" {
         fn CGWindowListCopyWindowInfo(options: u32, relative: u32) -> *mut NSArray<AnyObject>;
     }
-    #[link(name = "AppKit", kind = "framework")]
-    unsafe extern "C" {}
-    unsafe {
+    // SAFETY: CopyWindowInfo returns a retained array of window dictionaries.
+    // Each result owns its strings and numbers outside the autorelease pool.
+    objc2::rc::autoreleasepool(|_| unsafe {
         let list = Retained::from_raw(CGWindowListCopyWindowInfo(1 | 16, 0))
             .ok_or_else(|| err("Could not enumerate windows"))?;
-        let workspace = AnyClass::get(c"NSWorkspace").ok_or_else(|| err("AppKit unavailable"))?;
-        let ws: Retained<AnyObject> = msg_send![workspace, sharedWorkspace];
-        let front: Option<Retained<AnyObject>> = msg_send![&ws, frontmostApplication];
-        let front_pid: i32 = front
-            .as_ref()
-            .map(|a| msg_send![a, processIdentifier])
-            .unwrap_or(0);
+        let front_pid = foreground_pid();
         fn object(d: &AnyObject, key: &str) -> Option<Retained<AnyObject>> {
             unsafe { msg_send![d,objectForKey:&*NSString::from_str(key)] }
         }
@@ -683,7 +692,7 @@ pub(crate) fn windows() -> Result<Vec<crate::TargetWindow>> {
                 continue;
             }
             let pid = number(&entry, "kCGWindowOwnerPID") as u32;
-            let active = !found_active && pid == front_pid as u32;
+            let active = !found_active && Some(pid) == front_pid;
             found_active |= active;
             let title: Option<Retained<NSString>> =
                 msg_send![&entry,objectForKey:&*NSString::from_str("kCGWindowName")];
@@ -701,7 +710,7 @@ pub(crate) fn windows() -> Result<Vec<crate::TargetWindow>> {
             });
         }
         Ok(result)
-    }
+    })
 }
 pub(crate) fn activate_window(target: &crate::TargetWindow) -> Result<()> {
     use objc2::{

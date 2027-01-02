@@ -6,9 +6,10 @@ binaries, and SHA-256 checksums. Cargo and npm publication are separate actions;
 creating a GitHub release does not upload to either registry.
 
 1. Update the core, media, Node bridge, and Node package versions together. Update
-   both Cargo lockfiles, the changelog, Cargo installation examples, and validation
-   evidence. Keep npm installation instructions on the last published npm version
-   until the new npm package is actually available.
+   the affected lockfiles, changelog and validation record. Keep registry
+   examples on verified public versions until each registry is updated.
+   When changing install paths, update the corresponding version in
+   `scripts/check-install-docs.py` and run the check.
 2. Require green Rust contracts on Linux/macOS/Windows, MSRV, reference audit,
    package verification, benchmark/report consistency, and documentation generation.
    Native desktop checks must cover affected platforms; record hardware omissions.

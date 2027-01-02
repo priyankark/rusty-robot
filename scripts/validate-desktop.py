@@ -43,6 +43,8 @@ if args.dry_run:
     sys.exit(0)
 
 output.mkdir(parents=True, exist_ok=True)
+report.update(complete=False, passed=False)
+(output / "report.json").write_text(json.dumps(report, indent=2)+"\n", encoding="utf-8")
 exit_code = 0
 for name, command, extra in checks:
     env = os.environ.copy()

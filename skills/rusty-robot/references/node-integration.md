@@ -13,6 +13,11 @@ the public release archive:
 npm install https://github.com/priyankark/rusty-robot/releases/download/v0.1.4/priyankark-rusty-robot-0.1.4.tgz
 ```
 
+On macOS 27 or later, verify that the host can run from a private copy.
+Standalone Node is supported. Bundled runtimes such as Electron may depend on
+framework paths that break when copied. Confirm capture and resizing in the
+actual host before enabling them.
+
 On macOS 27, two screen-capturing Node processes using the same executable path
 were observed displacing each other's ScreenCaptureKit connection, even with
 permission granted. Test multi-process consumers explicitly; a successful

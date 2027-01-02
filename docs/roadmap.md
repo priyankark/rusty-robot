@@ -17,8 +17,7 @@ explicit fidelity budgets, followed by a reusable remote-display foundation:
    Current reports measure host CPU and socket receipt, not glass-to-glass delay.
 4. Add dirty-region transport, frame sequencing and latency-aware backpressure.
    Evaluate hardware encoding only with measured quality and interactive latency.
-5. Establish signed/prebuilt Node binaries and registry releases after the
-   consumer APIs settle. Continue Windows/Linux native media and multi-monitor,
+5. Add release signing for the prebuilt Node binaries. Continue Windows/Linux native media and multi-monitor,
    DPI, permission-loss and reconnect validation.
 6. Evaluate Wayland portal integration with explicit compositor/permission
    support. X11 support does not imply Wayland support.

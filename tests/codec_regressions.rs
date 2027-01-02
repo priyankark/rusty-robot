@@ -275,3 +275,26 @@ fn png_one_bit_palette_expands_transparency_without_losing_hidden_rgb() {
         ]
     );
 }
+
+#[cfg(any(feature = "png", feature = "media"))]
+#[test]
+fn oversized_grayscale_is_rejected_from_header_before_decoding() {
+    let mut bytes = png_bytes(0, &[&[0, 0], &[0, 0]], None, None);
+    // Only four pixels of payload. The budget check must precede IDAT decoding.
+    bytes[16..20].copy_from_slice(&8193u32.to_be_bytes());
+    bytes[20..24].copy_from_slice(&8192u32.to_be_bytes());
+    let crc = crc32fast::hash(&bytes[12..29]);
+    bytes[29..33].copy_from_slice(&crc.to_be_bytes());
+    #[cfg(feature = "png")]
+    {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("over-budget.png");
+        fs::write(&path, &bytes).unwrap();
+        error(image::load(&path), "megapixel budget");
+    }
+    #[cfg(feature = "media")]
+    {
+        let result = rusty_robot::media::resize_encoded(&bytes, 16, None, Default::default());
+        assert!(matches!(result, Err(message) if message.contains("pixel budget")));
+    }
+}

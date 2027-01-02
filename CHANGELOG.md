@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Query macOS foreground ownership synchronously for tools without an AppKit event loop. Check clipboard ownership before rollback.
+- Check image dimensions before decoding, respect cancellation before pressing a drag button and protect archived benchmark output.
+- Wait for the first guest window when observing, bound scroll steps and improve status reporting during startup.
+- Clarify how to install the CUA and Rusty Robot skills, choose a desktop and resume after sign-in.
+- Restore the guest display when reopening a paused handoff and stop long automated typing operations between characters after 45 seconds.
+- Update Rust dependencies and the native Electron test fixture. Expand dependency audits to both benchmark tools and the fixture.
+
 ## 0.1.5 — 2027-01-01
 
 - Run Chromium and Rusty Robot on a private Linux desktop with the optional [sandbox launcher](https://github.com/priyankark/rusty-robot/blob/v0.1.5/docs/sandbox.md) from the source checkout.

@@ -43,12 +43,27 @@ fn boot_id() -> Result<String> {
     Err("Refusing to control a physical desktop".into())
 }
 
-fn active() -> Result<TargetWindow> {
-    Robot
-        .windows()?
-        .into_iter()
-        .find(|w| w.active && w.process_id != 0)
-        .ok_or_else(|| "No active guest window with a known owner".into())
+// A browser can launch asynchronously. Only observation may wait for a
+// window to settle. Never retry a stale input or wait for its focus to return.
+fn capture_active(observe: bool) -> Result<(TargetWindow, Bitmap)> {
+    let deadline = Instant::now() + Duration::from_secs(8);
+    loop {
+        let window = Robot
+            .windows()?
+            .into_iter()
+            .find(|w| w.active && w.process_id != 0);
+        if let Some(w) = window {
+            let frame = Robot.capture(None)?;
+            match w.require_unchanged() {
+                Ok(()) => return Ok((w, frame)),
+                Err(e) if !observe || Instant::now() >= deadline => return Err(e.into()),
+                Err(_) => {}
+            }
+        } else if !observe || Instant::now() >= deadline {
+            return Err("No active guest window with a known owner".into());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 fn identity(w: &TargetWindow) -> Value {
@@ -178,11 +193,16 @@ fn main() -> Result<()> {
         _ => return Err("Unknown guest mode".into()),
     }
     let request: Value = serde_json::from_reader(io::stdin().take(65537))?;
-    let w = active()?;
-    let frame = Robot.capture(None)?;
+    if request["op"] == "scroll"
+        && !request["steps"]
+            .as_i64()
+            .is_some_and(|n| (-8..=8).contains(&n))
+    {
+        return Err("Scroll at most eight wheel steps per observation".into());
+    }
+    let (w, frame) = capture_active(request["op"] == "observe")?;
     let info = json!({"boot":boot,"window":identity(&w),"size":[frame.width,frame.height],
         "scale":[frame.scale_x,frame.scale_y],"origin":[frame.screen_x,frame.screen_y]});
-    w.require_unchanged()?;
     if request["op"] == "observe" {
         let png = encode_png(&frame, true)?;
         let mut out = io::stdout().lock();

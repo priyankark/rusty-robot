@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--version', default='0.1.2')
+parser.add_argument('--version', default='0.1.4')
 parser.add_argument('--output', default='target/registry-dogfood')
 parser.add_argument('--desktop', action='store_true', help='Also control owned Chromium/AppKit windows on an unlocked desktop')
 args = parser.parse_args()

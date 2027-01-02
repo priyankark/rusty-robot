@@ -119,7 +119,7 @@ class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
                           backing: .buffered, defer: false)
     let done = ResumeButton(title: "Done & Resume", target: nil, action: nil)
     var finishing = false
-    var outstanding: Date?
+    var outstanding: TimeInterval?
     var timer: Timer?
 
     func flag(_ name: String) -> URL { folder.appendingPathComponent(name) }
@@ -230,7 +230,7 @@ class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if consume("front") { bringForward() }
         if consume("detach") { resume(); return }
         if let started = outstanding {
-            if Date().timeIntervalSince(started) > 15 { NSApp.terminate(nil) }
+            if ProcessInfo.processInfo.systemUptime - started > 15 { NSApp.terminate(nil) }
             return
         }
         if finishing && screen.events.isEmpty {
@@ -249,7 +249,7 @@ class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         screen.events.removeFirst(count)
-        outstanding = Date()
+        outstanding = ProcessInfo.processInfo.systemUptime
         DispatchQueue.global(qos: .userInitiated).async {
             do {
                 let image = try Link.exchange(data)

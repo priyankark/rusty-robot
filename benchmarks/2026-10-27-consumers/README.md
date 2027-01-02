@@ -83,10 +83,13 @@ caffeinate -d -i node scripts/benchmark-input.cjs
 caffeinate -d -i node scripts/benchmark-stream.cjs
 caffeinate -d -i node scripts/benchmark-input.cjs
 # rusty-robot: explicit installed Jimp dependency from the consumer
-BENCHMARK_JIMP=/absolute/consumer/node_modules/jimp node scripts/benchmark-processing.cjs
-python3 scripts/consumer-report.py
+BENCHMARK_JIMP=/absolute/consumer/node_modules/jimp node scripts/benchmark-processing.cjs /tmp/new-processing-run
+# Verify the separate archived report without changing historical samples.
 python3 scripts/consumer-report.py --check
 ```
+
+Choose an output directory that does not exist yet. The run creates it and writes
+`raw.json` there. Use a different directory for each run.
 
 The shared stream stimulus/measurement code and processing harness are in
 `benchmarks/consumer-harness`. Consumer launchers are committed in their PRs.

@@ -14,7 +14,8 @@ rules below. Keep all automated input and observation inside the VM, even on
 failure. Use `rr-sandbox up` to resume a stopped guest or
 refresh its driver. First use provisions Debian, Chromium, Openbox and Xvfb.
 It requires Lima 2.x, Python 3.9+, Cargo and the matching Rust Linux musl target.
-See `docs/sandbox.md` in the checkout for setup and a prepared macOS guest.
+See the [setup guide](https://github.com/priyankark/rusty-robot/blob/main/docs/sandbox.md)
+for macOS and Linux hosts and a prepared macOS guest.
 
 - A read-only render can use `rr-sandbox headless https://example.org frame.png`.
   Each render starts a fresh Chromium profile. Its image cannot authorize input.
@@ -32,6 +33,9 @@ without taking control. Continue observing and acting through the guest CLI.
 Do not automate the viewer window. Closing it or clicking **Hide Preview**
 leaves guest automation running. Hide a preview you started when finished.
 If status shows `attached` or `paused`, follow the handoff rules instead.
+
+If `status` reports `busy`, wait for the current command to finish and
+check again before acting. A busy status never releases a handoff.
 
 ## Private handoff
 
@@ -89,7 +93,7 @@ Allow startup time, polling with a deadline for an active window.
 
 Choose **one** action using the returned token. Coordinates are pixels in the
 original PNG. Account for preview cropping or resizing only. The driver maps
-guest scale and origin.
+guest scale and origin. Scroll by at most eight wheel steps per action.
 
 ```sh
 rr-sandbox click "$token" 320 295

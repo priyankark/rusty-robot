@@ -88,7 +88,7 @@ def main():
     parser.add_argument('--capture-only',action='store_true',help='No keyboard or mouse injection')
     parser.add_argument('--baseline',type=Path,help='Optional pre-optimization driver executable for paired capture comparison')
     args=parser.parse_args()
-    out=args.output.resolve(); out.mkdir(parents=True,exist_ok=True)
+    out=args.output.resolve(); out.mkdir(parents=True,exist_ok=False)
     fixture=HERE/'target/native-target'
     subprocess.run(['swiftc',str(HERE/'target.swift'),'-o',str(fixture)],check=True)
     rows=[]; metadata={'started_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),

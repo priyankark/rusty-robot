@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {spawn,execFileSync}=require('node:child_process');const {createInterface}=require('node:readline');const crypto=require('node:crypto');
 const root=path.resolve(__dirname,'../..'),[robot,fixtures,outArg]=process.argv.slice(2);
 if(!robot||!fixtures||!outArg)throw Error('Usage: node tools/benchmark-demo/record.cjs ROBOTJS FIXTURES OUTPUT');
-const out=path.resolve(outArg);fs.mkdirSync(out,{recursive:true});
+const out=path.resolve(outArg);fs.mkdirSync(out);
 const cases=[
  {name:'find_colors_dense',total:1000,title:'Return every matching pixel',subtitle:'1,000 searches · the same 256 × 256 image · 65,536 positions returned per search',result:'65,536 matches per search',fixtureLabel:'Every pixel matches #334455',caveat:'Includes building the result collection: JavaScript objects in RobotJS; a Rust vector in Rusty Robot.'},
  {name:'find_color_absent',total:5000,title:'Search an image for a missing color',subtitle:'5,000 searches · the same 1920 × 1080 image · every search scans the full image',result:'no match, as expected',fixtureLabel:'Search for cyan #00ffff: absent',caveat:'No result collection: both implementations must establish that the requested color is absent.'},

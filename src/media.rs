@@ -310,9 +310,13 @@ pub fn resize_encoded(
     limits.max_image_height = Some(16384);
     limits.max_alloc = Some(MAX_PIXELS * 4);
     reader.limits(limits);
-    let decoded = reader.decode().map_err(|e| e.to_string())?.into_rgb8();
-    let source = decoded.dimensions();
+    use image::ImageDecoder;
+    let decoder = reader.into_decoder().map_err(|e| e.to_string())?;
+    let source = decoder.dimensions();
     dimensions(source.0, source.1)?;
+    let decoded = image::DynamicImage::from_decoder(decoder)
+        .map_err(|e| e.to_string())?
+        .into_rgb8();
     let height = height.unwrap_or_else(|| {
         (u64::from(source.1) * u64::from(width) / u64::from(source.0)).max(1) as u32
     });

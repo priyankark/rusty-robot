@@ -8,6 +8,10 @@ pub(super) fn load(path: &Path) -> Result<Bitmap> {
     let mut decoder = png::Decoder::new(BufReader::new(File::open(path)?));
     decoder.set_transformations(png::Transformations::normalize_to_color8());
     let mut reader = decoder.read_info().map_err(|e| err(e.to_string()))?;
+    let (width, height) = reader.info().size();
+    if u64::from(width) * u64::from(height) > 64 * 1024 * 1024 {
+        return Err(err("PNG exceeds the 64 megapixel budget"));
+    }
     let len = reader
         .output_buffer_size()
         .ok_or_else(|| err("PNG image size overflow"))?;

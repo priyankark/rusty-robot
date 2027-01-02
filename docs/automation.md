@@ -1,6 +1,8 @@
 # Desktop automation recipes
 
-These APIs are unreleased; use a source checkout. For installation, permissions,
+These recipes work with `rusty-robot-desktop` 0.1.4. For resizing or JPEG
+encoding, enable `features = ["media"]`. Run the example commands from a
+source checkout. For installation, permissions,
 basic input, and image search, start with the [Rust API recipes](../skills/rusty-robot/references/rust-api.md).
 
 ## Capture a preview
@@ -22,6 +24,10 @@ For PNG without resizing, the default `png` feature provides
 files. `Bitmap::save` remains available for file output.
 
 ## Select a target and wait for focus
+
+Window titles may be unavailable on macOS without Screen Recording permission.
+A successful guard cannot detect changes inside the same window. Verify the
+focused control before entering text.
 
 Choose the native window ID from `Robot.windows()`. Use `activate` when you want
 to switch focus; use `require_active` to reject input when another window is active.

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Control a private Lima desktop. Hidden by default. Preview is view-only."""
 import argparse
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -11,6 +10,10 @@ import subprocess
 import sys
 import time
 from urllib.parse import urlsplit
+
+if sys.platform not in ("darwin", "linux"):
+    sys.exit("rr-sandbox requires a macOS or Linux host with Lima. See docs/sandbox.md.")
+import fcntl
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools" / "sandbox"
@@ -155,9 +158,11 @@ class Sandbox:
             require(state in ("preview", "detached"), "Hide cannot end a private handoff")
         if state in ("attached", "preview"):
             (self.handoff / "detach").touch()
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + 20
             while self.viewer_state() == state:
-                require(time.monotonic() < deadline, "Viewer busy. Finish in the viewer.")
+                if time.monotonic() >= deadline:
+                    (self.handoff / "detach").unlink(missing_ok=True)
+                    raise RuntimeError("Release not confirmed. Check rr-sandbox status before continuing.")
                 time.sleep(0.1)
             require(self.viewer_state() == "detached", "Unexpected disconnect. Automation remains paused.")
         elif state == "paused":
@@ -246,6 +251,8 @@ class Sandbox:
         print("Viewer detached. Observe again before continuing.")
 
     def dispatch(self, args):
+        if args.op in ("detach", "hide"):
+            return self.detach(preview_only=args.op == "hide")
         vm = self.info()
         if args.op == "status":
             print(json.dumps({"name": self.name, "vm": vm["status"] if vm else "Absent",
@@ -253,8 +260,6 @@ class Sandbox:
             return
         if args.op in ("open", "preview"):
             return self.open_viewer(vm, args.url, preview=args.op == "preview")
-        if args.op in ("detach", "hide"):
-            return self.detach(preview_only=args.op == "hide")
         state = self.viewer_state()
         if state == "preview" and args.op == "stop":
             self.detach(preview_only=True)
@@ -266,6 +271,8 @@ class Sandbox:
         self.state.unlink(missing_ok=True)
         if args.op == "up":
             return self.up(vm)
+        if args.op == "stop" and (not vm or vm["status"] == "Stopped"):
+            return
         require(vm and vm["status"] == "Running", "Start the guest with rr-sandbox up")
         if args.op == "stop":
             self.lima("stop", self.name, timeout=180)
@@ -277,8 +284,12 @@ class Sandbox:
             self.observe(args.output)
         elif args.op == "run":
             require(args.argv, "Specify a guest command")
-            self.desktop("run", *args.argv, data=sys.stdin.buffer.read() if args.stdin else b"",
-                         capture=False, timeout=300)
+            try:
+                self.desktop("run", *args.argv, data=sys.stdin.buffer.read() if args.stdin else b"",
+                             capture=False, timeout=300)
+            except subprocess.CalledProcessError as exc:
+                # limactl forwards the exit status of the guest program.
+                raise SystemExit(exc.returncode) from exc
 
 
 def parse(argv):
@@ -324,7 +335,13 @@ def main():
     HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
     sandbox = Sandbox(opts.macos)
     with (HOME / (sandbox.name + ".lock")).open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if opts.op != "status":
+                raise
+            print(json.dumps({"name": sandbox.name, "vm": "Unknown", "viewer": "busy"}))
+            return
         sandbox.dispatch(opts)
     if opts.op == "open" and opts.wait:
         sandbox.wait_for_user(900)
@@ -337,5 +354,9 @@ if __name__ == "__main__":
         sys.exit("Another operation owns the desktop. Observe again when it finishes.")
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         sys.exit(f"{exc.cmd[0]} failed or timed out. Check guest state before retrying.")
+    except FileNotFoundError as exc:
+        if exc.filename == "limactl":
+            sys.exit("Install Lima 2.x and put limactl on PATH. See docs/sandbox.md.")
+        sys.exit(str(exc))
     except (OSError, RuntimeError, ValueError, KeyError) as exc:
         sys.exit(str(exc))

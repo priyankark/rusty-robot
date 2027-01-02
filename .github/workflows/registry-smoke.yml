@@ -4,7 +4,7 @@ on:
     inputs:
       version:
         description: Published crates.io version to verify
-        default: '0.1.2'
+        default: '0.1.4'
         required: true
   pull_request:
     paths: ['scripts/test-registry.py', '.github/workflows/registry-smoke.yml']
@@ -27,7 +27,7 @@ jobs:
       - name: Exercise the registry dependency from a fresh application
         shell: bash
         env:
-          CRATE_VERSION: ${{ inputs.version || '0.1.2' }}
+          CRATE_VERSION: ${{ inputs.version || '0.1.4' }}
         run: python scripts/test-registry.py --version "$CRATE_VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()

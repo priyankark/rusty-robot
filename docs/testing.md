@@ -3,13 +3,13 @@
 ## Test the published package
 
 ```sh
-python3 scripts/test-registry.py
+python3 scripts/test-registry.py --version 0.1.4
 # On an unlocked desktop with permission grants and the Electron fixture installed:
-python3 scripts/test-registry.py --desktop
+python3 scripts/test-registry.py --version 0.1.4 --desktop
 ```
 
 This creates an external application pinned to crates.io `rusty-robot-desktop`
-0.1.2, verifies Cargo's resolved source, and runs the public API contracts with
+0.1.4, verifies Cargo's resolved source, and runs the public API contracts with
 PNG enabled and disabled. `--desktop` also runs the Chromium workflows and, on
 macOS, AppKit editing against that registry dependency. GUI tooling is reused
 from `tests/gui/node_modules`; no local library source or path override is used.

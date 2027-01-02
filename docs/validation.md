@@ -1,5 +1,15 @@
 # Validation record
 
+## Release and registry checks — 2027-01-01
+
+The follow-up switches the Apple silicon package build and install checks to
+`macos-26` after GitHub [could not allocate a macOS 15 runner](https://github.com/priyankark/rusty-robot/actions/runs/53228298138/job/164835074249).
+The deployment target remains macOS 14. Intel checks still use macOS 15.
+
+- Both archives from [GitHub v0.1.5](https://github.com/priyankark/rusty-robot/releases/tag/v0.1.5) matched the published SHA-256 checksums. The Node archive included seven native binaries. Both it and npm 0.1.4 loaded on macOS arm64 and returned the permission status.
+- An external Cargo application using crates.io 0.1.4 passed 66 checks with PNG enabled and 55 without. Both configurations skipped 37 desktop tests.
+- [Linux and Windows desktop CI](https://github.com/priyankark/rusty-robot/actions/runs/53228298342) passed on the follow-up branch with Electron 45.8.3. The macOS host desktop was excluded from this run.
+
 ## 0.1.5 sandbox release candidate — 2027-01-01
 
 On an Apple silicon Mac, a new Debian 13 Lima VM with an empty Chromium profile
@@ -364,12 +374,12 @@ Inert-worker regressions separately cover synchronous hangs, worker crashes,
 host termination during a hang, bounded shared media admission, buffer ownership,
 error propagation, no replay, idle process exit, and runtime cleanup. These tests
 do not require desktop access. The published 0.1.3 package is unchanged; this fix
-is unreleased until a subsequent package version is built and published.
+shipped in version 0.1.4.
 
 
 The initial package CI attempt could not start its Apple Silicon build: GitHub
 reported `macos-14-arm64-us-default` as unsupported, before running any steps.
-The package build/install matrix now uses `macos-15` for Apple Silicon, retaining
+The package build/install matrix at that time used `macos-15` for Apple Silicon, retaining
 `MACOSX_DEPLOYMENT_TARGET=14.0`. GitHub [retired macOS 14 runners on November 2,
 2026](https://github.com/actions/runner-images/issues/13518). This is a runner
 migration, not evidence of runtime verification on macOS 14. Superseded attempts

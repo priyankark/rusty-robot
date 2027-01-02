@@ -7,31 +7,118 @@
 <a href="https://priyankark.github.io/rusty-robot/api/rusty_robot/"><img src="https://img.shields.io/badge/API-Rust-orange" alt="API documentation"></a>
 </p>
 
-Move, click, type, capture, and find pixels or images through one Rust API.
-Rusty Robot ports the [RobotJS](https://github.com/octalmage/robotjs) test contract
-into an independent Rust implementation; it does not require Node.js or a C++ addon.
+Rusty Robot lets you control the mouse and keyboard, capture a screen, and
+find matching colors or images. Use the native
+library on the current desktop, or run an agent in a separate Linux VM so
+you can keep using your computer.
 
-**0.1 is an early release.** macOS has real desktop verification; Linux/X11 and
-Windows pass native desktop CI. Multi-monitor coverage differs by OS; see the dated
-[validation record](docs/validation.md) for exactly what has run.
+| I want to… | Start here |
+| --- | --- |
+| Give an agent desktop control | [Install a skill](#for-agents) |
+| Automate a browser in the background | [Set up the sandbox](#sandbox) |
+| Build a Rust application | [Rust quick start](#rust-quick-start) |
+| Use JavaScript or TypeScript | [Node.js](#nodejs) |
 
-[API documentation](https://priyankark.github.io/rusty-robot/api/rusty_robot/) ·
-[Rust recipes](skills/rusty-robot/references/rust-api.md) ·
-[Node.js](packages/node/README.md) ·
-[Benchmarks](benchmark.md) ·
-[Agent skills](#for-agents) · [Contributing](CONTRIBUTING.md)
+**Which version should I install?** [GitHub v0.1.5](https://github.com/priyankark/rusty-robot/releases/tag/v0.1.5)
+includes the sandbox launcher in the source checkout and a prebuilt Node archive.
+[crates.io](https://crates.io/crates/rusty-robot-desktop) and
+[npm](https://www.npmjs.com/package/@priyankark/rusty-robot) carry 0.1.4.
+Neither package manager installs the launcher.
 
-## Start here
+[API docs](https://priyankark.github.io/rusty-robot/api/rusty_robot/) ·
+[Platforms](#capabilities-and-platforms) · [Benchmarks](benchmark.md) ·
+[Testing](docs/validation.md) · [Contributing](CONTRIBUTING.md)
 
-Rust 1.88 or newer. The Cargo package is `rusty-robot-desktop`; the Rust import remains `rusty_robot`:
+## For agents
+
+Choose **[CUA](https://skills.sh/priyankark/rusty-robot/cua)** to operate apps and
+browsers using screenshots. Run this in your project and select your agent.
+
+```sh
+npx skills add priyankark/rusty-robot --skill cua
+```
+
+Choose **[Rusty Robot](https://skills.sh/priyankark/rusty-robot/rusty-robot)** to
+integrate Rust or Node, migrate from RobotJS, or write desktop tests.
+
+```sh
+npx skills add priyankark/rusty-robot --skill rusty-robot
+```
+
+These commands add instructions to your agent. For background tasks, complete
+[the sandbox setup](#sandbox) too. Agents need a command runner and a way to
+inspect screenshots. In Codex, try `$cua open example.org in the sandbox and
+tell me the page title` or `$rusty-robot add a screenshot test to this project`.
+
+<details>
+<summary>Manual installation from a checkout</summary>
+
+Copy the [CUA](skills/cua/SKILL.md) or [Rusty Robot](skills/rusty-robot/SKILL.md)
+directory with its references. These commands install both for Codex and
+preserve existing directories.
+
+```sh
+mkdir -p ~/.codex/skills
+test -e ~/.codex/skills/cua || cp -R skills/cua ~/.codex/skills/
+test -e ~/.codex/skills/rusty-robot || cp -R skills/rusty-robot ~/.codex/skills/
+```
+
+</details>
+
+## Sandbox
+
+| Mode | What happens |
+| --- | --- |
+| Headless sandbox (agent default) | Chromium runs in a hidden Linux VM. Your mouse and keyboard stay available. |
+| Sandbox preview | On a Mac, watch the guest in a read-only window with `rr-sandbox preview`. Use `rr-sandbox hide` to keep working in the background. |
+| Live desktop | The native API controls the calling process's desktop. Ask the agent explicitly to use it. Input goes to the focused app. |
+
+The launcher supports macOS and Linux hosts with Lima. Preview and sign-in
+windows require a Mac. Windows supports native desktop use.
+
+On **Apple silicon**, start with Homebrew, Python 3.9+, Rust 1.88+ with rustup,
+and Xcode Command Line Tools. The first launch downloads a Debian VM and
+installs Chromium. See [setup and other hosts](docs/sandbox.md) for requirements.
+
+```sh
+git clone https://github.com/priyankark/rusty-robot.git
+cd rusty-robot
+brew install lima
+rustup target add aarch64-unknown-linux-musl
+export PATH="$PWD/scripts:$PATH"
+rr-sandbox up
+rr-sandbox headless https://example.org first.png
+```
+
+Open `first.png` to check the guest. Use a new filename for each observation.
+For an interactive session, run `rr-sandbox browser https://example.org`
+and `rr-sandbox observe step-01.png`. The browser keeps your guest profile.
+If the page is still loading, observe again with a fresh filename.
+The PATH change above
+lasts for this shell. See [permanent setup](docs/sandbox.md#quick-start-on-apple-silicon)
+to make the launcher available to your agent.
+
+To [sign in](docs/sandbox.md#bring-the-guest-forward-for-sign-in), run
+`rr-sandbox open --wait` on the Mac. Automation pauses while you sign in
+inside the guest. Click **Done & Resume** to release control. Closing the
+window leaves automation paused. Reopen it to finish. When done, run
+`rr-sandbox stop`. The guest retains its files and logins across restarts.
+
+## Rust quick start
+
+With Rust 1.88 or newer, add this to `Cargo.toml`.
 
 ```toml
 [dependencies]
 rusty-robot-desktop = "0.1.4"
-
-# For TargetWindow::require_unchanged, replace the dependency above with
-# rusty-robot-desktop = { git = "https://github.com/priyankark/rusty-robot", tag = "v0.1.5" }
 ```
+
+For `TargetWindow::require_unchanged`, replace the dependency line with
+`rusty-robot-desktop = { git = "https://github.com/priyankark/rusty-robot", tag = "v0.1.5" }`.
+
+Save this as `src/main.rs`. Running `cargo run` on an interactive desktop
+captures the main display to `screen.png`. On macOS, grant Screen Recording
+permission to the calling app before capture.
 
 ```rust,no_run
 use rusty_robot::Robot;
@@ -54,31 +141,23 @@ application. [Recipes](skills/rusty-robot/references/rust-api.md) cover coordina
 image search, held keys, and verification. Disable the default `png` feature for
 BMP-only builds.
 
-## Automate without taking over the desktop
+## Node.js
 
-The optional [sandbox launcher](docs/sandbox.md) runs Rusty Robot and Chromium
-in a private Lima VM. Capture a page headlessly or work interactively through
-screenshots and one-use input tokens. Host apps retain their mouse and keyboard.
+For the npm release, use Node 18+ (Node 22+ on Windows ARM64).
 
 ```sh
-# After the one-time setup in docs/sandbox.md
-rr-sandbox up
-rr-sandbox browser https://example.org
-rr-sandbox observe first.png
-rr-sandbox stop
+npm install @priyankark/rusty-robot@0.1.4
+node -e "console.log(require('@priyankark/rusty-robot').getPermissions())"
 ```
 
-The guest stays hidden by default. On a Mac, run `rr-sandbox preview` to watch
-the current task and `rr-sandbox hide` to hide it. For live desktop work, use
-the native API directly. See [desktop modes](docs/sandbox.md#choose-how-to-work).
-
-For sign-in on a Mac, run `rr-sandbox open --wait` to bring the Linux guest
-forward. Click **Done & Resume** to return control. Closing the window keeps
-automation paused. See [private handoff](docs/sandbox.md#bring-the-guest-forward-for-sign-in).
+The package includes prebuilt binaries for seven targets. See the
+[Node guide](packages/node/README.md) for the v0.1.5 archive, supported
+platforms, and asynchronous capture and resizing. To build from a checkout,
+run `node scripts/build-node.cjs`.
 
 ## Capabilities and platforms
 
-For unreleased source APIs, see [desktop automation recipes](docs/automation.md):
+See [desktop automation recipes](docs/automation.md) to
 focus a window, paste literal text, wait for a result, cancel a drag, and save a
 resized screenshot with desktop coordinates.
 
@@ -96,11 +175,15 @@ resized screenshot with desktop coordinates.
 | Linux / X11 | x11rb + XTest | An X11 session with `DISPLAY`; native Wayland unsupported |
 | Windows | SendInput + GDI | An interactive desktop; elevated windows may require matching privilege |
 
-Bitmap coordinates are physical pixels; desktop coordinates are logical positions.
+Bitmap coordinates are pixels in the returned image. Desktop coordinates are logical positions.
 Use bitmap conversion methods rather than assuming a scale of one. A capture
 rectangle must fit inside a single display. Text input on macOS retains a 10 ms
 minimum interval per native text batch (up to 20 UTF-16 units); paced typing
 retains per-character intervals. This is based on native delivery testing.
+
+Rusty Robot implements the [RobotJS](https://github.com/octalmage/robotjs) test
+contract in Rust. It is an early release. Check the [validation record](docs/validation.md)
+for platform and multi-monitor coverage.
 
 ## Measured performance
 
@@ -114,53 +197,12 @@ See [benchmark.md](benchmark.md) for metric explanations, results, quality check
 RobotJS comparisons, raw data, and reproduction steps.
 <!-- benchmark-summary:end -->
 
-## Node.js and media
-
-The workspace includes `rusty-robot-media` (capture, resize, BLAKE3 frame fingerprints,
-JPEG/PNG encoding) and `rusty-robot-node` (Node-API input plus asynchronous media).
-Install `@priyankark/rusty-robot@0.1.4` for prebuilt Node-API binaries across seven
-desktop targets. No Rust compiler or install scripts are required. See
-[Node package requirements and release-archive installation](packages/node/README.md).
-The GitHub release archive is usable before its npm mirror is available. For source development,
-build with `node scripts/build-node.cjs`.
-See [the agent skill](skills/rusty-robot/SKILL.md) for integration and bounded scheduling.
-
-## For agents
-
-Choose the [CUA skill](skills/cua/SKILL.md) for screenshot-guided computer use
-or the [Rusty Robot skill](skills/rusty-robot/SKILL.md) for automation and
-Rust or Node integration. Both default to the hidden sandbox, can show a
-read-only preview and support an authorized live desktop.
-
-Install [CUA](https://skills.sh/priyankark/rusty-robot/cua) or
-[Rusty Robot](https://skills.sh/priyankark/rusty-robot/rusty-robot) from
-skills.sh. Run the command for the skill you want in your project.
-
-```sh
-npx skills add priyankark/rusty-robot --skill cua
-npx skills add priyankark/rusty-robot --skill rusty-robot
-```
-
-For a manual Codex install from a checkout, copy either or both directories.
-Skip any folder you already maintain locally.
-
-```sh
-mkdir -p ~/.codex/skills
-test -e ~/.codex/skills/cua || cp -R skills/cua ~/.codex/skills/
-test -e ~/.codex/skills/rusty-robot || cp -R skills/rusty-robot ~/.codex/skills/
-```
-
-Invoke `$cua` or `$rusty-robot`. Other agents can load the corresponding
-`SKILL.md` with its references. They need a command runner and a way to inspect
-screenshots. Follow the [sandbox setup](docs/sandbox.md) separately to install
-the launcher and its dependencies.
-
 ## Development
 
 ```sh
-cargo test --all-features --locked
+cargo test --workspace --all-features --locked
 cargo test --no-default-features --locked
-cargo clippy --all-targets --all-features -- -D warnings
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 ```
 
 The suite includes exhaustive bitmap/codec regressions, compile-fail contracts,

@@ -6,9 +6,14 @@ of its calling process. This optional launcher lives in the source checkout.
 
 ## Quick start on Apple silicon
 
-Install Lima, Python 3.9+ and Rust 1.88+ with rustup. From the repository root:
+Use the current `main` checkout for the latest handoff fixes. The launcher
+requires a macOS or Linux host with Lima 2.x. On Windows, use the native API.
+On Apple silicon, install Homebrew, Python 3.9+, Rust 1.88+ with rustup and
+Xcode Command Line Tools. Skip the first two commands if already in the checkout.
 
 ```sh
+git clone https://github.com/priyankark/rusty-robot.git
+cd rusty-robot
 brew install lima
 rustup target add aarch64-unknown-linux-musl
 mkdir -p "$HOME/.local/bin"
@@ -20,8 +25,12 @@ rr-sandbox browser https://example.org
 rr-sandbox observe step-01.png
 ```
 
+The export applies to this shell. For future terminals, add that export to
+your shell profile. Make sure the agent can find `rr-sandbox` on its PATH.
+
 Use the token from `observe` once, for example `rr-sandbox key "$token" l control`.
-Inspect each frame before deciding on the next input. See the
+Observation waits up to eight seconds for an active guest window. Check that
+the page has finished loading and inspect each frame before deciding on input. See the
 [agent reference](../skills/rusty-robot/references/sandbox.md) for clicks, scroll,
 typing, verification and recovery. When finished, run `rr-sandbox stop`.
 
@@ -60,7 +69,14 @@ The agent skill selects a mode from the request and asks when the choice
 changes what's possible. The launcher always targets a guest and has no live
 fallback. Never disable Chromium's own sandbox to select a desktop.
 
+When another command owns the launcher, `status` reports `viewer: busy`.
+Wait for it to finish and check again before acting.
+
 ## Bring the guest forward for sign-in
+
+The viewer supports ordinary clicks and typing. Dragging, right-click and
+input-method composition are unavailable, so some challenges may require
+another sign-in method.
 
 On a Mac with Xcode Command Line Tools, the launcher compiles a small AppKit
 viewer on first use. It can start the default Linux guest for you.
@@ -117,7 +133,10 @@ operation may partially complete if focus changes. Automated typing stops
 between characters after 45 seconds. Check the field before retrying.
 
 Use `rr-sandbox run PROGRAM [ARG ...]` to run an existing trusted consumer in
-the VM with the same display. To supply a file, pipe its contents explicitly.
+the VM with the same display. On Linux, the guest sends SIGTERM to the command
+after 275 seconds and SIGKILL five seconds later. The host waits up to 300
+seconds. Detached processes can survive these limits. A timeout
+does not confirm that the guest command stopped. To supply a file, pipe its contents explicitly.
 
 ```sh
 rr-sandbox run --stdin sh -c 'cat > example.txt' < example.txt
