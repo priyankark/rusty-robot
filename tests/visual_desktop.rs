@@ -334,18 +334,18 @@ fn visible_desktop_workflows() {
     ui.focus("scroll");
     Robot.scroll_mouse(0, -100).unwrap();
     let vertical = ui.wait("vertical scroll", |s| {
-        s["scroll"]["y"].as_i64().unwrap() > 0
+        s["scroll"]["settled"] == true && s["scroll"]["y"].as_i64().unwrap() > 0
     });
     assert_eq!(vertical["scroll"]["x"], 0);
     Robot.scroll_mouse(-100, 0).unwrap();
     let horizontal = ui.wait("horizontal scroll", |s| {
-        s["scroll"]["x"].as_i64().unwrap() > 0
+        s["scroll"]["settled"] == true && s["scroll"]["x"].as_i64().unwrap() > 0
     });
     assert_eq!(horizontal["scroll"]["y"], vertical["scroll"]["y"]);
     ui.evidence("03-scroll-both-axes");
     Robot.scroll_mouse(100, 100).unwrap();
     ui.wait("reverse both axes", |s| {
-        s["scroll"]["x"] == 0 && s["scroll"]["y"] == 0
+        s["scroll"]["settled"] == true && s["scroll"]["x"] == 0 && s["scroll"]["y"] == 0
     });
 
     // 4. UTF-16 surrogate pairs, combining sequences, ZWJ, RTL, CJK and newline.
@@ -655,20 +655,20 @@ fn cua_workflows() {
     ui.focus("scroll");
     Robot.scroll(0, -3, ScrollUnit::WheelSteps).unwrap();
     ui.wait("wheel steps delivered", |s| {
-        s["scroll"]["y"].as_f64().unwrap() > 0.0
+        s["scroll"]["settled"] == true && s["scroll"]["y"].as_f64().unwrap() > 0.0
     });
     Robot.scroll(-3, 0, ScrollUnit::WheelSteps).unwrap();
     ui.wait("horizontal wheel steps delivered", |s| {
-        s["scroll"]["x"].as_f64().unwrap() > 0.0
+        s["scroll"]["settled"] == true && s["scroll"]["x"].as_f64().unwrap() > 0.0
     });
     Robot.scroll(3, 3, ScrollUnit::WheelSteps).unwrap();
     ui.wait("wheel reversal", |s| {
-        s["scroll"]["x"] == 0 && s["scroll"]["y"] == 0
+        s["scroll"]["settled"] == true && s["scroll"]["x"] == 0 && s["scroll"]["y"] == 0
     });
     if Robot.scroll_capabilities().pixels {
         Robot.scroll(0, -25, ScrollUnit::Pixels).unwrap();
         ui.wait("pixel units delivered", |s| {
-            s["scroll"]["y"].as_f64().unwrap() > 0.0
+            s["scroll"]["settled"] == true && s["scroll"]["y"].as_f64().unwrap() > 0.0
         });
     } else {
         assert!(Robot.scroll(0, -600, ScrollUnit::Pixels).is_err());

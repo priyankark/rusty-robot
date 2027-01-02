@@ -75,7 +75,17 @@ for (const type of ['mousedown','mouseup','click','dblclick','contextmenu','auxc
       data: e.data, inputType: e.inputType });
   }, { passive: false });
 }
-$('scroll').addEventListener('scroll', () => log({ type: 'scroll', x: $('scroll').scrollLeft, y: $('scroll').scrollTop }));
+// Chromium can keep animating after the last native wheel event. Only
+// compare axes after a scrollend at the actual offsets being observed.
+let settled = null;
+$('scroll').addEventListener('scroll', () => {
+  settled = null;
+  log({ type: 'scroll', x: $('scroll').scrollLeft, y: $('scroll').scrollTop });
+});
+$('scroll').addEventListener('scrollend', () => {
+  settled = { x: $('scroll').scrollLeft, y: $('scroll').scrollTop };
+  log({ type: 'scrollend', ...settled });
+});
 let dragging = false;
 $('drag').addEventListener('pointerdown', e => { dragging = true; e.target.setPointerCapture(e.pointerId); });
 $('drag').addEventListener('pointermove', e => {
@@ -100,5 +110,6 @@ function geometry() {
   }));
 }
 function observe() { return { focused: document.hasFocus(), dragging, delayedCompleted, counts: {...counts}, text: $('editor').value,
-  scroll: { x: $('scroll').scrollLeft, y: $('scroll').scrollTop }, events: [...events] }; }
+  scroll: { x: $('scroll').scrollLeft, y: $('scroll').scrollTop,
+    settled: settled?.x === $('scroll').scrollLeft && settled?.y === $('scroll').scrollTop }, events: [...events] }; }
 </script>
