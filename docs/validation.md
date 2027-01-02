@@ -1,5 +1,21 @@
 # Validation record
 
+## 0.1.5 sandbox release candidate — 2027-01-01
+
+On an Apple silicon Mac, a new Debian 13 Lima VM with an empty Chromium profile
+ran the loopback form test. The first run appended text after a click and
+Select All. The viewer now waits for the guest's click response before sending
+queued typing. Three consecutive cold starts passed with this change. Tests
+covered the entered value, stale tokens, exclusive handoff, viewer recall,
+close without release, explicit resume, detach and fresh observation. The AppKit
+test window ran offscreen. The separate macOS guest backend remains untested.
+
+Local checks passed for the nine controller tests, Swift compilation, Rust
+workspace, minimal and media configurations, Rust 1.88 library checks, Clippy,
+rustfmt, rustdoc, the Node tests excluding live desktop capture, the reference
+audit and benchmark reports. Native host input tests and other operating
+systems were outside this local run.
+
 ## 0.1.3 capture release — 2026-10-28
 
 The released capture code was merged in `a64a234`. Its [Rust contracts](https://github.com/priyankark/rusty-robot/actions/runs/40749976986)
