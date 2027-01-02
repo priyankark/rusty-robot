@@ -31,10 +31,11 @@ takes back focus, stop live input and let them keep control. Desktop access
 alone never authorizes sending, publishing or deleting.
 
 For the [sandbox](references/sandbox.md), start with `rr-sandbox status` and
-follow the guest workflow. If the task requires a person to sign in or approve
-a step, bring the guest forward once with `rr-sandbox open --wait` on macOS.
-Follow the [private handoff rules](references/sandbox.md#private-handoff)
-before doing so. The launcher never falls back to host input.
+follow the guest workflow. When a person needs to step in, follow the
+[private handoff rules](references/sandbox.md#private-handoff). Before opening
+the viewer, tell the user which app needs attention, what to do, how to tell
+they're finished and where to click **Done & Resume**. The launcher never
+falls back to host input.
 
 ## Native integrations
 

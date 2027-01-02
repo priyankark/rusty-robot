@@ -26,26 +26,43 @@ See `docs/sandbox.md` in the checkout for setup and a prepared macOS guest.
 
 ## Private handoff
 
-For an access check, report a login screen and stop. When the requested task
-actually requires sign-in, QR linking, MFA or a human decision, verify the
-intended service and briefly tell the user what to do. On a Mac with the Linux
-guest, run `rr-sandbox open --wait` to bring the current guest window forward
-once. The user clicks inside to type, finishes the step, clears any visible
-secrets and clicks **Done & Resume**. For a fresh sign-in request, an optional
-trusted HTTPS URL opens in the persistent guest browser. Leave routine work
-in the background. If the user ruled out interruptions, defer the handoff.
+For an access check, report a login screen and stop. Keep routine work in the
+background. If the user ruled out interruptions, defer the handoff.
 
-- The viewer is the only host window expected here. Never control it through
-  native host automation. Keep passwords, QR codes and second factors out of
-  chat, commands, logs and shared images.
-- Check `rr-sandbox status` if waiting ends unexpectedly. While `viewer` is
-  `attached` or `paused`, leave the user in control. Do not observe, run guest
+**Before opening the viewer**, send a short message in the user's language.
+Name the verified service and the step that needs them. Give only the relevant
+steps, including which device or tab to use and what success looks like. Use
+labels you verified. For a decision, explain what it would allow and let the
+user choose. Never ask for passwords, QR codes or verification codes in chat.
+
+Adapt one of these examples to the actual prompt.
+
+- “Gmail needs you to sign in. Click the email field in the sandbox, sign in
+  with Google and complete any verification there. Once your inbox appears,
+  click the green **Done & Resume** button at the top right of the viewer.”
+- “WhatsApp needs to link this browser. On your iPhone, open WhatsApp →
+  Settings → Linked Devices → Link a Device. Scan the QR code in the sandbox.
+  When your chats appear, click **Done & Resume** at the top right of the
+  viewer.”
+
+On a Mac with the Linux guest, run `rr-sandbox open --wait` once to bring
+the current guest window forward. For a fresh sign-in request, an optional
+trusted HTTPS URL opens in the persistent guest browser. Remind the user to
+hide any visible secrets before handing back control.
+
+- Keep automation inside the guest. Never drive the viewer through host input.
+  Keep sensitive values out of commands, logs and shared images.
+- If the user says “done” or waiting ends unexpectedly, check
+  `rr-sandbox status` before continuing. If `attached`, point them to the green
+  **Done & Resume** button above the browser at the top right. If `paused`,
+  explain that closing keeps automation paused and offer to reopen the viewer.
+  Reopen only on request. Avoid repeating the whole sign-in flow.
+- While attached or paused, leave the user in control. Never capture, run guest
   commands, stop the VM, repeatedly raise the viewer or use `detach` to bypass
-  the pause. Closing or disconnecting keeps automation paused. Reopen only
-  when requested. `rr-sandbox detach` is an explicit user release.
-- After `detached`, discard all old tokens, observe afresh and verify the
-  outcome before proceeding. Release of control never proves sign-in succeeded
-  or grants authority for further consequential actions.
+  the pause. `rr-sandbox detach` is an explicit user release.
+- Once `detached`, discard stale tokens and verify only what the task requires
+  with a fresh observation. Release alone does not prove sign-in succeeded or
+  authorize further consequential actions.
 
 ## Observe, act, verify
 
