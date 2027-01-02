@@ -101,12 +101,22 @@ final class Desktop: NSView {
     }
 }
 
+// Keep this separate from the guest image and never bind Return to release.
+final class ResumeButton: NSButton {
+    override func draw(_ dirtyRect: NSRect) {
+        let fill = NSColor(srgbRed: 0.39, green: 0.95, blue: 0.76, alpha: 1)
+        (isHighlighted ? fill.shadow(withLevel: 0.2) ?? fill : fill).setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 12, yRadius: 12).fill()
+        super.draw(dirtyRect)
+    }
+}
+
 class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let folder = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
     let screen = Desktop()
     let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
-    let done = NSButton(title: "Done & Resume", target: nil, action: nil)
+    let done = ResumeButton(title: "Done & Resume", target: nil, action: nil)
     var finishing = false
     var outstanding: Date?
     var timer: Timer?
@@ -117,37 +127,73 @@ class Viewer: NSObject, NSApplicationDelegate, NSWindowDelegate {
         catch { return false }
     }
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    func configureWindow() {
         window.title = "Rusty Robot — Private sandbox"
         window.delegate = self
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         window.isReleasedWhenClosed = false
         window.acceptsMouseMovedEvents = true
         window.contentMinSize = NSSize(width: 620, height: 430)
+        let barHeight: CGFloat = 76
         let available = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1280, height: 800)
-        let scale = min(1, available.width * 0.9 / 1440, (available.height - 110) / 900)
-        window.setContentSize(NSSize(width: 1440 * scale, height: 900 * scale + 48))
+        let scale = min(1, available.width * 0.9 / 1440, (available.height - barHeight - 62) / 900)
+        window.setContentSize(NSSize(width: 1440 * scale, height: 900 * scale + barHeight))
         window.center()
         let content = window.contentView!
-        let note = NSTextField(labelWithString: "Automation paused   ·   Click inside to type   ·   Close to stay paused")
-        note.font = .systemFont(ofSize: 13, weight: .medium)
+        let bar = NSBox()
+        bar.boxType = .custom
+        bar.borderWidth = 0
+        bar.fillColor = NSColor(srgbRed: 0.07, green: 0.11, blue: 0.17, alpha: 1)
+        let pause = NSImageView()
+        pause.image = NSImage(systemSymbolName: "pause.circle.fill", accessibilityDescription: nil)
+        pause.symbolConfiguration = .init(pointSize: 28, weight: .medium)
+        pause.contentTintColor = NSColor(srgbRed: 1, green: 0.77, blue: 0.33, alpha: 1)
+        let heading = NSTextField(labelWithString: "Automation paused")
+        heading.font = .systemFont(ofSize: 17, weight: .semibold)
+        heading.textColor = .white
+        let note = NSTextField(labelWithString: "Click inside to type. Close to stay paused.")
+        note.font = .systemFont(ofSize: 13)
+        note.textColor = NSColor(white: 0.84, alpha: 1)
+        let labels = NSStackView(views: [heading, note])
+        labels.orientation = .vertical
+        labels.alignment = .leading
+        labels.spacing = 3
+
         done.target = self
         done.action = #selector(resume)
-        done.bezelStyle = .rounded
-        for view in [screen, note, done] as [NSView] {
+        done.isBordered = false
+        done.attributedTitle = NSAttributedString(string: "▶  Done & Resume", attributes: [
+            .font: NSFont.systemFont(ofSize: 17, weight: .bold), .foregroundColor: bar.fillColor
+        ])
+        done.setAccessibilityLabel("Done & Resume")
+        done.toolTip = "Close the viewer and return control to Rusty Robot"
+        for view in [bar, screen, pause, labels, done] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
         NSLayoutConstraint.activate([
-            screen.topAnchor.constraint(equalTo: content.topAnchor, constant: 48),
+            bar.topAnchor.constraint(equalTo: content.topAnchor),
+            bar.heightAnchor.constraint(equalToConstant: barHeight),
+            bar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            screen.topAnchor.constraint(equalTo: bar.bottomAnchor),
             screen.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             screen.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             screen.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            note.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
-            note.centerYAnchor.constraint(equalTo: content.topAnchor, constant: 24),
-            done.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
-            done.centerYAnchor.constraint(equalTo: note.centerYAnchor)
+            pause.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 18),
+            pause.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            labels.leadingAnchor.constraint(equalTo: pause.trailingAnchor, constant: 12),
+            labels.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            labels.trailingAnchor.constraint(lessThanOrEqualTo: done.leadingAnchor, constant: -12),
+            done.widthAnchor.constraint(equalToConstant: 204),
+            done.heightAnchor.constraint(equalToConstant: 48),
+            done.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -16),
+            done.centerYAnchor.constraint(equalTo: bar.centerYAnchor)
         ])
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        configureWindow()
         timer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
             self?.tick()
         }

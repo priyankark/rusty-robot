@@ -11,6 +11,17 @@ final class Offscreen: Viewer {
             return
         }
         raised = true
+        let content = window.contentView!
+        let original = content.frame.size
+        for size in [window.contentMinSize, NSSize(width: 1440, height: 976), original] {
+            window.setContentSize(size)
+            content.layoutSubtreeIfNeeded()
+            let rect = done.frame
+            precondition(rect.height >= 44 && rect.width >= 180 && content.bounds.contains(rect))
+            precondition(rect.minY >= screen.frame.maxY && rect.maxX <= content.bounds.maxX - 14)
+            precondition(content.hitTest(NSPoint(x: rect.midX, y: rect.midY)) === done)
+            precondition(done.keyEquivalent.isEmpty)
+        }
         if consume("test-close") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.window.close() }
             return
