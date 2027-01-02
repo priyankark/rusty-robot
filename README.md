@@ -28,6 +28,9 @@ Rust 1.88 or newer. The Cargo package is `rusty-robot-desktop`; the Rust import 
 ```toml
 [dependencies]
 rusty-robot-desktop = "0.1.4"
+
+# For TargetWindow::require_unchanged, replace the dependency above with
+# rusty-robot-desktop = { git = "https://github.com/priyankark/rusty-robot", tag = "v0.1.5" }
 ```
 
 ```rust,no_run

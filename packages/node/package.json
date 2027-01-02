@@ -1,6 +1,6 @@
 {
   "name": "@priyankark/rusty-robot",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Prebuilt Rust desktop input, capture and asynchronous image processing for Node.js",
   "main": "index.cjs",
   "types": "index.d.ts",
