@@ -11,17 +11,13 @@ let clipboardLease;
 let clipboardGeneration = 0;
 // Fixture-only text clipboard adapter. Reject richer formats before changing them.
 // Production hosts should provide their own revision-aware clipboard implementation.
-function textSnapshot() {
-  const formats = clipboard.availableFormats();
-  if (formats.some(f => f !== 'text/plain')) throw new Error('Fixture only preserves plain-text clipboards');
-  return { text: clipboard.readText(), empty: formats.length === 0 };
-}
-function restoreClipboard() {
+const { textSnapshot } = require('./clipboard.cjs');
+async function restoreClipboard() {
   if (!clipboardLease) return false;
   const lease = clipboardLease; clipboardLease = undefined;
-  const current = textSnapshot();
+  const current = await textSnapshot(clipboard);
   if (current.text !== lease.text || current.empty) return false;
-  if (lease.previous.empty) clipboard.clear(); else clipboard.writeText(lease.previous.text);
+  if (lease.previous.empty) clipboard.clear(); else await clipboard.writeText(lease.previous.text);
   return true;
 }
 const { encode } = require('./protocol.cjs');
@@ -53,14 +49,14 @@ app.whenReady().then(async () => {
       let extra = {};
       if (command.clipboardInstall !== undefined) {
         if (clipboardLease) throw new Error('Clipboard lease already active');
-        const previous = textSnapshot();
-        clipboard.writeText(command.clipboardInstall);
+        const previous = await textSnapshot(clipboard);
+        await clipboard.writeText(command.clipboardInstall);
         clipboardLease = { previous, text: command.clipboardInstall, id: ++clipboardGeneration };
         extra.clipboardLease = clipboardLease.id;
       }
       if (command.clipboardRestore !== undefined) {
         if (!clipboardLease || clipboardLease.id !== command.clipboardRestore) throw new Error('Wrong clipboard lease');
-        extra.clipboardRestored = restoreClipboard();
+        extra.clipboardRestored = await restoreClipboard();
       }
       if (command.decoy === true) {
         decoy = new BrowserWindow({width:300,height:200,alwaysOnTop:true});
@@ -81,4 +77,8 @@ app.whenReady().then(async () => {
   });
 }).catch(error => { send({ error: String(error) }); app.quit(); });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => { try { restoreClipboard(); } catch {} });
+app.once('will-quit', event => {
+  if (!clipboardLease) return;
+  event.preventDefault();
+  restoreClipboard().catch(error => console.error(error)).finally(() => app.quit());
+});
